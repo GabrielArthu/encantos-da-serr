@@ -109,6 +109,8 @@ const TRANSITION_ROLES = {
 const FIN = { pendente: ['A vencer', 'amber'], parcial: ['Parcial', 'blue'], vencida: ['Vencido', 'red'], quitada: ['Quitado', 'green'] };
 const VALIDADE = { bloqueado: ['Bloqueado (≤ 7 dias)', 'red'], alerta: ['Atenção (≤ 15 dias)', 'amber'], ok: ['Liberado', 'green'] };
 const MEIOS = { pix: 'Pix', dinheiro: 'Dinheiro', cartao: 'Cartão', transferencia: 'Transferência', boleto: 'Boleto' };
+// Baixa automática da loja em modo demonstração: aparece no histórico, mas não é um meio que alguém escolhe.
+const meioNome = (m) => MEIOS[m] || (m === 'demonstracao' ? 'Demonstração' : m);
 
 const badge = (text, tone = 'gray') => `<span class="badge ${tone}">${esc(text)}</span>`;
 const statusBadge = (s) => (STATUS[s] ? `<span class="badge stage" data-stage="${s}">${esc(STATUS[s][0])}</span>` : badge(s, 'gray'));

@@ -85,7 +85,7 @@ async function viewInbox() {
   const m = d.metricas_30_dias;
   const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '—');
   return pageHeading('ATENDIMENTO · LOJA ONLINE', 'Caixa de entrada',
-    `Cotação de frete em até ${d.atendimento.prazo_horas} h úteis (${esc(horarioTexto(d.atendimento.horario))}). Pagamento ${d.atendimento.pagamento === 'infinitepay' ? 'pela InfinitePay, confirmado automaticamente' : 'combinado na conversa e confirmado pelo Financeiro'}.`,
+    `Cotação de frete em até ${d.atendimento.prazo_horas} h úteis (${esc(horarioTexto(d.atendimento.horario))}). ${d.atendimento.pagamento === 'demonstracao' ? 'Demonstração: o aceite do cliente aprova o pedido na hora, sem pagamento' : `Pagamento ${d.atendimento.pagamento === 'infinitepay' ? 'pela InfinitePay, confirmado automaticamente' : 'combinado na conversa e confirmado pelo Financeiro'}`}.`,
     `<a class="btn soft" href="loja.html" target="_blank" rel="noopener">${icon('link')}Abrir a loja</a>`)
     + `<div class="metrics">
       ${metric('Fretes a cotar', c.cotacoes, c.atrasadas ? `<b>${plural(c.atrasadas, 'fora do prazo', 'fora do prazo')}</b>` : 'Todos dentro do prazo', 'clock')}
@@ -149,7 +149,7 @@ function lojaSection(o) {
       <div class="wide freight-total" aria-live="polite">Produtos ${brl(subtotal)} + frete = <strong id="freight-total">—</strong></div>
       <div class="form-error wide" role="alert"></div>
       <div class="wide actions"><button class="btn primary small" type="submit">${icon('receipt')}${cot ? 'Enviar nova cotação' : 'Enviar cotação ao cliente'}</button>
-        <span class="micro">O cliente recebe o aviso, confere o total e só então paga. Uma nova cotação substitui a anterior.</span></div>
+        <span class="micro">O cliente recebe o aviso, confere o total e aceita antes de o pedido seguir. Uma nova cotação substitui a anterior.</span></div>
     </form>` : ''}
     <div class="order-chat" id="order-chat" data-id="${o.id}"><p class="subtitle">Carregando a conversa…</p></div>
   </div>`;

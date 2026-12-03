@@ -68,6 +68,12 @@ test('situação do pedido para o cliente', () => {
   assert.equal(s({ status: 'aguardando_pagamento' }, { cotacao: { status: 'publicada', valida_ate: '2026-12-05T12:00:00Z' }, selo: 'aguardando' }), 'cotacao_pronta');
   assert.equal(s({ status: 'separacao' }, { selo: 'pago' }), 'separacao');
   assert.equal(s({ status: 'transito' }, { selo: 'pago' }), 'transito');
+  // Demonstração: aprovado sem cobrança. O código da situação é o mesmo; o texto não fala em pagamento.
+  const texto = (pedido, ctx) => { const r = loja.situacao(pedido, { cotacao: { status: 'aceita' }, selo: 'pago', modoPagamento: 'demonstracao', ...ctx }); return `${r.rotulo} ${r.descricao}`; };
+  assert.match(texto({ status: 'separacao' }, { semCobranca: true }), /^Aprovado · em separação Pedido aprovado/);
+  assert.doesNotMatch(texto({ status: 'separacao' }, { semCobranca: true }), /pag/i);
+  assert.doesNotMatch(texto({ status: 'aguardando_pagamento' }, { semCobranca: true }), /pag/i);
+  assert.match(texto({ status: 'separacao' }, { semCobranca: false }), /^Pago · em separação/);
   assert.equal(s({ status: 'cancelado' }), 'cancelado');
 });
 
@@ -188,6 +194,10 @@ test('cobrança InfinitePay: um item com o total, sem chave no corpo e opções 
   assert.ok(!JSON.stringify(comChave).includes('inchk_'));
   assert.equal(pagamentos.modo({}), 'manual');
   assert.equal(pagamentos.modo({ INFINITEPAY_HANDLE: 'encantos' }), 'infinitepay');
+  // Demonstração dispensa a cobrança só enquanto não há cobrança de verdade configurada.
+  assert.equal(pagamentos.modo({ LOJA_MODO_DEMO: 'true' }), 'demonstracao');
+  assert.equal(pagamentos.modo({ LOJA_MODO_DEMO: 'false' }), 'manual');
+  assert.equal(pagamentos.modo({ LOJA_MODO_DEMO: 'true', INFINITEPAY_HANDLE: 'encantos' }), 'infinitepay');
 });
 
 test('respostas JSON grandes saem em gzip só para quem aceita; as pequenas ficam como estão', async () => {

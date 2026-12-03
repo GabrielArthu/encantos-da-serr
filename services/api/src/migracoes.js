@@ -157,6 +157,11 @@ const MIGRACOES = [
     )`,
     'CREATE INDEX IF NOT EXISTS cobrancas_pedido ON cobrancas (pedido_id, id DESC)',
   ]],
+  ['pagamento-demonstracao', [
+    // Loja em modo demonstração: o aceite da cotação quita a conta com um lançamento marcado, sem recebimento real.
+    'ALTER TABLE pagamentos DROP CONSTRAINT IF EXISTS pagamentos_meio_check',
+    "ALTER TABLE pagamentos ADD CONSTRAINT pagamentos_meio_check CHECK (meio IN ('pix','dinheiro','cartao','transferencia','boleto','demonstracao'))",
+  ]],
   ['loja-b2c-dados', [
     // Bebidas alcoólicas pedem declaração de maioridade no envio do pedido.
     "UPDATE produtos SET maior_idade = TRUE WHERE nome ILIKE '%cachaça%' OR nome ILIKE '%cachaca%'",

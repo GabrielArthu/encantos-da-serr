@@ -1,0 +1,23 @@
+# Configuração local e segredos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependências e artefatos do Node.js
+node_modules/
+coverage/
+npm-debug.log*
+
+# Ambientes e caches do Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Arquivos locais e temporários
+.DS_Store
+*.log

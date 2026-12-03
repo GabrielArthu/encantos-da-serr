@@ -45,7 +45,7 @@ O frete não é calculado na hora: quem cota é a equipe. O caminho de um pedido
 1. O cliente monta o carrinho e envia. O pedido entra no quadro em **Marco Zero**, com o selo **Cotar frete em …** e o prazo contado em horas de atendimento (`COTACAO_PRAZO_HORAS`, `ATENDIMENTO_HORARIO`, `ATENDIMENTO_DIAS`).
 2. O atendimento abre o pedido pela **Caixa de entrada**, informa frete, modalidade, prazo e, se quiser, desconto e um recado. Frete, desconto e adicional negativos são recusados pela API.
 3. O cliente confere o total em **Meus pedidos** e aceita. Só então a cobrança é criada e o pedido vai para **Acerto**. Uma cotação vencida pode ser pedida de novo.
-4. O pagamento é confirmado pela InfinitePay (quando configurada) ou pelo recebimento registrado no Financeiro. O pedido ganha o selo **✓ Pago** e segue sozinho para a separação; se faltar estoque, fica marcado como exceção na Caixa de entrada.
+4. O pagamento é confirmado pela InfinitePay (quando configurada) ou pelo recebimento registrado no Financeiro. O pedido ganha o selo **✓ Pago** e segue sozinho para a separação; se faltar estoque, fica marcado como exceção na Caixa de entrada. Em modo demonstração esta etapa não existe: o aceite da cotação já aprova o pedido (veja abaixo).
 5. Cada mudança vira uma mensagem na conversa do pedido, que é onde cliente e equipe se falam. A equipe pode registrar notas internas, que não aparecem na loja.
 
 Pontos que valem saber:
@@ -53,6 +53,7 @@ Pontos que valem saber:
 - **Conta e sessão próprias.** A loja usa token de 15 minutos com renovação revogável, emitido só para ela: a API do ERP recusa token da loja e a loja recusa token do ERP. O cadastro só vira cliente depois do código enviado por e-mail.
 - **Dois canais separados.** O **Assistente de produtos** responde na hora sobre receitas, combinações, preparo, conservação, preço e disponibilidade. A **conversa do pedido** é com pessoas da equipe. O assistente não vê pedidos, clientes nem dados financeiros.
 - **Pagamento.** Sem `INFINITEPAY_HANDLE`, a loja mostra o total e a equipe combina o pagamento pela conversa (modo manual). Com a InfiniteTag, o cliente paga por Pix ou cartão na página da InfinitePay e a API confirma consultando o provedor.
+- **Demonstração sem pagamento.** Com `LOJA_MODO_DEMO=true` e sem `INFINITEPAY_HANDLE` (o padrão do Compose), nenhum pagamento é cobrado: quando o cliente aceita a cotação do frete, o pedido é aprovado na hora e vai para a separação. A conta do pedido é quitada por um lançamento marcado como **Demonstração** (com a observação de que nenhum valor foi recebido), que aparece no Financeiro e entra nos totais de recebimentos. Pedido aceito antes de o modo ser ligado, ainda sem nenhum valor recebido, é aprovado pela rotina da loja em até cinco minutos. Com a InfiniteTag configurada a cobrança real volta a valer; com `LOJA_MODO_DEMO=false`, vale o modo manual.
 - **Código de cadastro na tela.** Com `LOJA_MODO_DEMO=true` e sem provedor de e-mail, o código de confirmação aparece na própria tela. Desative em produção.
 - **Recomendações.** As preferências do cadastro (categorias, ocasiões e o que evitar) e as compras anteriores ordenam a faixa **Para você**; somadas, sem dados individuais, alimentam a revisão financeira.
 
@@ -115,11 +116,11 @@ Os cartões apontam para faturas e clientes conforme as permissões e oferecem p
 | `LANGSMITH_API_KEY`, `LANGSMITH_TRACING` | Configuração opcional de observabilidade do LangGraph. |
 | `AVISOS_INTERVALO_MIN` | Intervalo de processamento dos avisos; padrão de 15 minutos. |
 | `AVISOS_WEBHOOK_URL`, `AVISOS_WEBHOOK_TOKEN` | Destino opcional da fila de avisos e token Bearer do webhook, se necessário. Também entrega o código do cadastro por e-mail e o aviso de cotação pronta por WhatsApp. |
-| `LOJA_MODO_DEMO` | Com `true`, o código de confirmação do cadastro aparece na tela quando não há provedor de e-mail. |
+| `LOJA_MODO_DEMO` | Com `true`, o código de confirmação do cadastro aparece na tela quando não há provedor de e-mail e, sem a InfiniteTag, os pedidos da loja são aprovados sem pagamento no aceite da cotação. Use `false` em produção. |
 | `LOJA_PUBLIC_URL` | Endereço público da loja, usado nos avisos e na volta do pagamento. |
 | `COTACAO_PRAZO_HORAS`, `COTACAO_VALIDADE_HORAS` | Prazo da equipe para cotar o frete, em horas de atendimento (padrão 4), e validade da cotação enviada (padrão 48). |
 | `ATENDIMENTO_HORARIO`, `ATENDIMENTO_DIAS` | Expediente usado no prazo da cotação: `09:00-18:00` e dias da semana, com 0 para domingo. |
-| `INFINITEPAY_HANDLE`, `INFINITEPAY_API_KEY`, `PAGAMENTO_PRAZO_HORAS` | InfiniteTag do Checkout Integrado, chave opcional e prazo do link. Sem a InfiniteTag, o pagamento fica em modo manual. |
+| `INFINITEPAY_HANDLE`, `INFINITEPAY_API_KEY`, `PAGAMENTO_PRAZO_HORAS` | InfiniteTag do Checkout Integrado, chave opcional e prazo do link. Sem a InfiniteTag, o pagamento fica em modo manual (ou dispensado, com `LOJA_MODO_DEMO=true`). |
 | `API_PUBLIC_URL` | Endereço público HTTPS da API para o webhook da InfinitePay. Sem ele, a confirmação acontece quando o cliente volta do checkout. |
 
 Para avisos externos, adicione as variáveis `AVISOS_*` ao `.env`. O webhook recebe um `POST` JSON com `envio_id`, `canal`, `destino`, `titulo` e `mensagem`. O provedor é responsável pela entrega; a API registra o resultado. Sem URL, os envios são marcados como `sem_provedor`.

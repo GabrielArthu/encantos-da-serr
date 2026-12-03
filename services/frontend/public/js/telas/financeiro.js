@@ -116,7 +116,7 @@ async function paymentModal(id) {
     </form>` : c.saldo_centavos > 0 ? `<div class="note">${isClient() ? 'Os pagamentos são registrados pela equipe financeira da Encantos da Serra após a confirmação.' : 'Recebimentos são registrados pelo perfil Gestão Financeira.'}</div>` : ''}
     <div class="modal-section"><h3>Histórico de pagamentos</h3>
       ${c.pagamentos?.length ? `<div class="table-wrap"><table><thead><tr><th>Data</th><th>Meio</th><th>Valor</th><th></th></tr></thead><tbody>
-        ${c.pagamentos.map((p) => `<tr class="${p.estornado_em ? 'payment-reversed' : ''}"><td>${datetime(p.recebido_em)}${p.referencia ? `<span class="cell-muted">${esc(p.referencia)}</span>` : ''}</td><td>${badge(MEIOS[p.meio] || p.meio, 'green')}</td><td><strong>${brl(p.valor_centavos)}</strong></td>
+        ${c.pagamentos.map((p) => `<tr class="${p.estornado_em ? 'payment-reversed' : ''}"><td>${datetime(p.recebido_em)}${p.referencia ? `<span class="cell-muted">${esc(p.referencia)}</span>` : ''}</td><td>${badge(meioNome(p.meio), p.meio === 'demonstracao' ? 'gray' : 'green')}</td><td><strong>${brl(p.valor_centavos)}</strong></td>
           <td>${p.estornado_em ? `<span class="badge red" title="${esc(p.motivo_estorno)}">Estornado</span>` : can('financeiro:estornar') ? `<button class="text-link" data-action="reverse" data-id="${p.id}" data-conta="${c.id}">Estornar</button>` : ''}</td></tr>`).join('')}
       </tbody></table></div>` : empty('Nenhum pagamento registrado até o momento.')}
     </div>

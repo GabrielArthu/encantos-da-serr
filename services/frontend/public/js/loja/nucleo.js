@@ -80,6 +80,8 @@ const loja = {
   voltarPara: null, ocupado: false,
 };
 const logado = () => Boolean(loja.sessao?.token);
+// Modo demonstração: o aceite da cotação aprova o pedido e nenhum pagamento é cobrado.
+const semCobranca = () => loja.config?.pagamento === 'demonstracao';
 const produtoPorId = (id) => loja.produtos.find((p) => p.id === Number(id));
 const produtoPorSlug = (slug) => loja.produtos.find((p) => p.slug === slug);
 

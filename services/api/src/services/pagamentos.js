@@ -3,6 +3,7 @@
  *
  * Com INFINITEPAY_HANDLE configurada, a cobrança vira um link do Checkout Integrado da InfinitePay (Pix e cartão na
  * página dela). Sem a InfiniteTag, a cobrança fica em modo manual e o recebimento é registrado no Financeiro.
+ * Em demonstração (LOJA_MODO_DEMO=true e sem InfiniteTag) não há cobrança: o aceite da cotação aprova o pedido na hora.
  *
  * O que a API da InfinitePay não oferece, e por isso não existe aqui: código Pix ou QR Code para exibir na loja,
  * cancelamento de link, estorno e ambiente de teste. O webhook dela não é assinado: nenhum aviso é aceito sem a
@@ -21,7 +22,12 @@ const config = (env = process.env) => ({
   apiPublica: String(env.API_PUBLIC_URL || '').trim().replace(/\/+$/, ''),
   prazoHoras: Math.max(1, Number(env.PAGAMENTO_PRAZO_HORAS) || 72),
 });
-const modo = (env = process.env) => (config(env).handle ? 'infinitepay' : 'manual');
+/** A cobrança de verdade sempre vence: com a InfiniteTag configurada, o modo demonstração não dispensa o pagamento. */
+const modo = (env = process.env) => {
+  if (config(env).handle) return 'infinitepay';
+  return env.LOJA_MODO_DEMO === 'true' ? 'demonstracao' : 'manual';
+};
+const MEIO_DEMONSTRACAO = 'demonstracao';
 const MEIO = { pix: 'pix', credit_card: 'cartao' };
 
 async function chamar(caminho, corpo, { fetchImpl = fetch, env = process.env } = {}) {
@@ -88,15 +94,22 @@ async function gerarLink(cobrancaId, opcoes = {}) {
  * Depois de um recebimento: se o pedido da loja ficou quitado, avisa o cliente e tenta levar o card para a separação.
  * Sem estoque liberado, o pedido continua pago e entra na caixa de entrada como pendência de estoque.
  */
-async function aposPagamento(client, pedidoId) {
+async function aposPagamento(client, pedidoId, { demonstracao = false } = {}) {
   const pedido = await pedidos.lockPedido(client, pedidoId);
   if (pedido.origem !== 'loja') return { avancou: false };
   const fin = await pedidos.financeiroDoPedido(client, pedido.id);
   if (!fin || fin.saldo_centavos > 0) return { avancou: false };
 
   await client.query("UPDATE cobrancas SET status = 'paga', pago_em = COALESCE(pago_em, CURRENT_TIMESTAMP) WHERE pedido_id = $1 AND status = 'criada'", [pedido.id]);
-  await eventos.sistema(client, pedido.id, 'Pagamento confirmado. Obrigado pela compra!');
-  await eventos.notificarCliente(client, pedido, {
+  await eventos.sistema(client, pedido.id, demonstracao
+    ? 'Pedido aprovado. Esta loja está em modo demonstração: nenhum pagamento é cobrado.'
+    : 'Pagamento confirmado. Obrigado pela compra!');
+  await eventos.notificarCliente(client, pedido, demonstracao ? {
+    tipo: 'pagamento_confirmado', chave: `pagamento_confirmado:${pedido.id}`,
+    titulo: `Pedido ${pedido.numero} aprovado sem pagamento (demonstração)`, detalhe: 'Aprovação automática no aceite da cotação; o cliente foi avisado.',
+    tituloExterno: `Pedido ${pedido.numero} aprovado`,
+    detalheExterno: `Olá, {nome}! Seu pedido ${pedido.numero} foi aprovado. Acompanhe a separação e o envio em ${eventos.LOJA_URL()}`,
+  } : {
     tipo: 'pagamento_confirmado', chave: `pagamento_confirmado:${pedido.id}`,
     titulo: `Pedido ${pedido.numero} pago pela loja`, detalhe: 'Pagamento confirmado; o cliente foi avisado.',
     tituloExterno: `Pagamento do pedido ${pedido.numero} confirmado`,
@@ -106,16 +119,36 @@ async function aposPagamento(client, pedidoId) {
 
   await client.query('SAVEPOINT separacao_automatica');
   try {
-    await pedidos.transicionar(client, pedido.id, 'separacao', pedidos.SISTEMA, { comentario: 'Pagamento confirmado: separação liberada' });
+    await pedidos.transicionar(client, pedido.id, 'separacao', pedidos.SISTEMA, { comentario: demonstracao ? 'Aprovação automática da demonstração: separação liberada' : 'Pagamento confirmado: separação liberada' });
     await client.query('RELEASE SAVEPOINT separacao_automatica');
     return { avancou: true };
   } catch (err) {
     await client.query('ROLLBACK TO SAVEPOINT separacao_automatica');
     if (!err.status || err.status >= 500) throw err;
     await client.query('UPDATE pedidos SET estoque_pendente = TRUE WHERE id = $1', [pedido.id]);
-    await eventos.sistema(client, pedido.id, `Pedido pago, mas a separação não foi liberada: ${err.message}`, true);
+    await eventos.sistema(client, pedido.id, `Pedido ${demonstracao ? 'aprovado' : 'pago'}, mas a separação não foi liberada: ${err.message}`, true);
     return { avancou: false, pendencia: err.message };
   }
+}
+
+/**
+ * Modo demonstração: o aceite da cotação aprova o pedido sem cobrança. A conta é quitada com um lançamento marcado como
+ * demonstração (nenhum valor entrou), para a regra "à vista só separa com a conta quitada" continuar valendo sem exceção
+ * e o Financeiro enxergar de onde veio a baixa. Repetir a chamada não gera segundo lançamento.
+ */
+async function aprovarSemCobranca(client, pedidoId, chave) {
+  const fin = await pedidos.financeiroDoPedido(client, pedidoId);
+  if (!fin) throw new HttpError(409, 'Pedido sem conta aberta para aprovar.');
+  // Cobrança manual aberta antes de a loja entrar em demonstração: deixa de valer, para não aparecer como paga.
+  await client.query("UPDATE cobrancas SET status = 'cancelada' WHERE pedido_id = $1 AND status = 'criada'", [pedidoId]);
+  if (fin.saldo_centavos > 0) {
+    const { rows } = await client.query(`
+      INSERT INTO pagamentos (conta_receber_id, chave_idempotencia, valor_centavos, meio, referencia)
+      VALUES ($1, $2, $3, $4, 'Aprovação automática da demonstração: nenhum valor foi recebido')
+      ON CONFLICT (chave_idempotencia) DO NOTHING RETURNING id`, [fin.id, chave, fin.saldo_centavos, MEIO_DEMONSTRACAO]);
+    if (rows[0]) await audit(client, 'pagamento', rows[0].id, 'aprovacao_demonstracao', null, { pedido_id: pedidoId, valor_centavos: fin.saldo_centavos });
+  }
+  return aposPagamento(client, pedidoId, { demonstracao: true });
 }
 
 /** Pagamento que não pode entrar sozinho: fica para o financeiro decidir (estornar no app da InfinitePay ou aproveitar). */
@@ -183,4 +216,4 @@ async function confirmar({ order_nsu, transaction_nsu, slug, receipt_url }, { cl
   return { ...resultado, pedido_id: achada.pedido_id };
 }
 
-module.exports = { config, modo, corpoDoLink, gerarLink, confirmar, aposPagamento };
+module.exports = { config, modo, MEIO_DEMONSTRACAO, corpoDoLink, gerarLink, confirmar, aposPagamento, aprovarSemCobranca };
