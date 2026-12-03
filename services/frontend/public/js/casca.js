@@ -169,7 +169,7 @@ function loginPage() {
         <div class="demo-users">${DEMO_USERS.map(([, e, s, l]) => `<button class="btn soft small" data-action="demo-login" data-email="${e}" data-senha="${s}">${icon('users')}${esc(l)}</button>`).join('')}</div>
       </div>
       <div class="login-foot">
-        <a class="text-link" href="#/solicitar">Sou cliente: fazer um pedido ${icon('arrow')}</a>
+        <a class="text-link" href="loja.html">Sou cliente: ir para a loja ${icon('arrow')}</a>
         <button class="text-link" data-action="toggle-theme">${icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}Alternar tema</button>
       </div>
     </section>

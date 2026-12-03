@@ -70,6 +70,8 @@ router.post('/pagamentos', requirePermission('financeiro:receber'), ah(async (re
   const { conta_receber_id, valor_centavos, meio, referencia } = req.body;
   const chave = req.body.chave_idempotencia || crypto.randomUUID();
   if (!conta_receber_id || !meio) throw new HttpError(400, 'Informe a conta e o meio de pagamento.');
+  // "demonstracao" é a baixa automática da loja em modo demonstração; nunca um recebimento lançado por pessoa.
+  if (meio === cobrancas.MEIO_DEMONSTRACAO) throw new HttpError(400, 'Meio de pagamento inválido.');
 
   const result = await db.withTransaction(async (client) => {
     const existente = await client.query('SELECT * FROM pagamentos WHERE chave_idempotencia = $1', [chave]);

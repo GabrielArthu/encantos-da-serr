@@ -101,7 +101,7 @@ async function viewInvoice() {
         ${p.frete_centavos ? `<div><dt>Frete</dt><dd>${brl(p.frete_centavos)}</dd></div>` : ''}
         ${p.desconto_centavos ? `<div><dt>Desconto</dt><dd>− ${brl(p.desconto_centavos)}</dd></div>` : ''}
         <div class="strong"><dt>Valor da fatura</dt><dd>${brl(c.valor_centavos)}</dd></div>
-        ${c.pagamentos.map((pg) => `<div><dt>Pago em ${date(pg.recebido_em)} · ${esc(MEIOS[pg.meio] || pg.meio)}</dt><dd>− ${brl(pg.valor_centavos)}</dd></div>`).join('')}
+        ${c.pagamentos.map((pg) => `<div><dt>Pago em ${date(pg.recebido_em)} · ${esc(meioNome(pg.meio))}</dt><dd>− ${brl(pg.valor_centavos)}</dd></div>`).join('')}
         <div class="due"><dt>${pago ? 'Fatura quitada' : 'Saldo a pagar'}</dt><dd>${brl(c.saldo_centavos)}</dd></div>
       </dl>
       ${pago ? '' : `<section class="invoice-pay"><h3>Como pagar</h3>

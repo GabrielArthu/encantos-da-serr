@@ -19,6 +19,7 @@ function publicPage() {
       <div class="eyebrow">DA NOSSA SERRA PARA SUA MESA</div>
       <h1>O seu próximo encanto começa aqui.</h1>
       <p class="subtitle">Escolha suas iguarias mineiras ou encomende uma cesta personalizada. Recebemos sua solicitação e combinamos valores, frete e pagamento no canal que você preferir.</p>
+      <p class="subtitle"><a class="text-link" href="loja.html">Ver todos os produtos na loja ${icon('arrow')}</a></p>
       <form id="public-form" class="public-form" novalidate>
         <div class="form-grid">
           <label class="wide">Seu nome ou razão social<input name="nome" required maxlength="100" placeholder="Como podemos chamar você?" autocomplete="name"></label>

@@ -95,7 +95,7 @@ const ACOES = {
   }, el),
   aceitar: (el) => tentar(async () => {
     loja.pedido = await api(`/api/loja/pedidos/${el.dataset.id}/cotacao/${el.dataset.revisao}/aceitar`, { method: 'POST' });
-    avisar('Cotação aceita. Agora é só pagar.');
+    avisar(loja.pedido?.sem_cobranca ? 'Cotação aceita. Pedido aprovado!' : 'Cotação aceita. Agora é só pagar.');
     pintar(); carregarResumo();
   }, el),
   'nova-cotacao': (el) => {

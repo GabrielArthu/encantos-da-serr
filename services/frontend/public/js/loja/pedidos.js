@@ -45,11 +45,12 @@ function blocoCotacao(p) {
     <h2 id="t-cot">${c.status === 'aceita' ? 'Valores do pedido' : 'Cotação da equipe'}</h2>
     <dl class="totais">${linhas.map(([r, v]) => `<div><dt>${r}</dt><dd>${v}</dd></div>`).join('')}
       <div class="total"><dt>Total</dt><dd>${brl(c.total_centavos)}</dd></div></dl>
-    ${c.prazo_entrega_dias != null ? `<p class="apoio">${icone('caminhao')}Entrega em até ${plural(c.prazo_entrega_dias, 'dia útil', 'dias úteis')} depois do pagamento.</p>` : ''}
+    ${c.prazo_entrega_dias != null ? `<p class="apoio">${icone('caminhao')}Entrega em até ${plural(c.prazo_entrega_dias, 'dia útil', 'dias úteis')} depois ${p.sem_cobranca ? 'da aprovação' : 'do pagamento'}.</p>` : ''}
     ${c.observacao ? `<p class="nota-equipe">${esc(c.observacao)}</p>` : ''}
     ${p.pode.aceitar ? `
       <p class="apoio">${icone('relogio')}Válida até ${dataHora(c.valida_ate)}.</p>
-      <button class="botao cheio grande" data-acao="aceitar" data-id="${p.id}" data-revisao="${c.revisao}">Aceitar e ir para o pagamento</button>
+      ${p.sem_cobranca ? '<p class="apoio">Demonstração: ao aceitar, o pedido é aprovado na hora e nenhum pagamento é cobrado.</p>' : ''}
+      <button class="botao cheio grande" data-acao="aceitar" data-id="${p.id}" data-revisao="${c.revisao}">${p.sem_cobranca ? 'Aceitar e confirmar o pedido' : 'Aceitar e ir para o pagamento'}</button>
       ${p.pode.pedir_nova_cotacao ? `<button class="botao texto" data-acao="nova-cotacao" data-id="${p.id}">Pedir outra cotação</button>` : ''}` : ''}
   </section>`;
 }
@@ -57,6 +58,11 @@ function blocoCotacao(p) {
 function blocoPagamento(p) {
   const pg = p.pagamento;
   const c = pg?.cobranca;
+  if (p.sem_cobranca) {
+    // Demonstração: não houve pagamento. O bloco só aparece depois do aceite, para registrar a aprovação.
+    return pg?.selo === 'pago' ? `<section class="bloco pago"><h2>${icone('ok')}Pedido aprovado</h2>
+      <p>Aprovação automática da demonstração: nenhum pagamento foi cobrado. Obrigado pela compra!</p></section>` : '';
+  }
   if (pg?.selo === 'pago' || c?.status === 'paga') {
     return `<section class="bloco pago"><h2>${icone('ok')}Pagamento confirmado</h2>
       <p>${c?.meio ? `Recebido por ${c.meio === 'pix' ? 'Pix' : 'cartão'}. ` : ''}Obrigado pela compra!</p>

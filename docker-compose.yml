@@ -56,6 +56,18 @@ services:
       AVISOS_INTERVALO_MIN: ${AVISOS_INTERVALO_MIN:-15}
       AVISOS_WEBHOOK_URL: ${AVISOS_WEBHOOK_URL:-}
       AVISOS_WEBHOOK_TOKEN: ${AVISOS_WEBHOOK_TOKEN:-}
+      # Loja B2C: sem provedor de e-mail, o modo de demonstração mostra o código de confirmação na tela.
+      LOJA_MODO_DEMO: ${LOJA_MODO_DEMO:-true}
+      LOJA_PUBLIC_URL: ${LOJA_PUBLIC_URL:-http://localhost:3001/loja.html}
+      COTACAO_PRAZO_HORAS: ${COTACAO_PRAZO_HORAS:-4}
+      COTACAO_VALIDADE_HORAS: ${COTACAO_VALIDADE_HORAS:-48}
+      ATENDIMENTO_HORARIO: ${ATENDIMENTO_HORARIO:-09:00-18:00}
+      ATENDIMENTO_DIAS: ${ATENDIMENTO_DIAS:-1,2,3,4,5}
+      # Pagamento: sem INFINITEPAY_HANDLE a cobrança fica em modo manual (recebimento registrado no Financeiro).
+      INFINITEPAY_HANDLE: ${INFINITEPAY_HANDLE:-}
+      INFINITEPAY_API_KEY: ${INFINITEPAY_API_KEY:-}
+      PAGAMENTO_PRAZO_HORAS: ${PAGAMENTO_PRAZO_HORAS:-72}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-}
     ports:
       - "4000:4000"
 

@@ -44,14 +44,16 @@ async function seedLoja() {
     const p2 = await enviar('b', { itens: [{ produto_id: 3, quantidade: 1 }, { produto_id: 4, quantidade: 2 }], maioridade: true });
     await loja.publicarCotacao(client, p2, { frete_centavos: 2850, modalidade: 'Correios PAC', prazo_entrega_dias: 5, observacao: 'A garrafa vai com proteção extra.' }, ATENDIMENTO);
 
-    // 3 · Cotação aceita e paga: o card foi sozinho para a separação.
+    // 3 · Cotação aceita e paga (ou aprovada sem cobrança, em modo demonstração): o card foi sozinho para a separação.
     const p3 = await enviar('c', { itens: [{ produto_id: 5, quantidade: 1 }] });
     const cot = await loja.publicarCotacao(client, p3, { frete_centavos: 1990, modalidade: 'Correios Sedex', prazo_entrega_dias: 2 }, ATENDIMENTO);
     await loja.aceitarCotacao(client, p3, cot.revisao, user);
-    const conta = (await client.query('SELECT id, valor_centavos FROM contas_receber WHERE pedido_id = $1', [p3])).rows[0];
-    await client.query("INSERT INTO pagamentos (conta_receber_id, chave_idempotencia, valor_centavos, meio, usuario_id) VALUES ($1, $2, $3, 'pix', $4)",
-      [conta.id, `seed-loja-pg-${p3}`, conta.valor_centavos, FINANCEIRO.id]);
-    await pagamentos.aposPagamento(client, p3);
+    const conta = (await client.query('SELECT id, saldo_centavos FROM vw_contas_receber_saldos WHERE pedido_id = $1', [p3])).rows[0];
+    if (conta.saldo_centavos > 0) {
+      await client.query("INSERT INTO pagamentos (conta_receber_id, chave_idempotencia, valor_centavos, meio, usuario_id) VALUES ($1, $2, $3, 'pix', $4)",
+        [conta.id, `seed-loja-pg-${p3}`, conta.saldo_centavos, FINANCEIRO.id]);
+      await pagamentos.aposPagamento(client, p3);
+    }
     console.log(`[seed-loja] Conta de demonstração ${DEMO.email} e três pedidos da loja criados.`);
   });
 }

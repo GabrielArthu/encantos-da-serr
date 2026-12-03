@@ -359,7 +359,8 @@ CREATE TABLE pagamentos (
     chave_idempotencia VARCHAR(100) NOT NULL UNIQUE,
     valor_centavos INTEGER NOT NULL CHECK(valor_centavos > 0),
     recebido_em TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    meio VARCHAR(50) NOT NULL CHECK(meio IN ('pix','dinheiro','cartao','transferencia','boleto')),
+    -- 'demonstracao': baixa automática da loja em modo demonstração (nenhum valor recebido); nunca lançada por pessoa.
+    meio VARCHAR(50) NOT NULL CHECK(meio IN ('pix','dinheiro','cartao','transferencia','boleto','demonstracao')),
     referencia VARCHAR(100),
     usuario_id INTEGER REFERENCES usuarios(id),
     estornado_em TIMESTAMPTZ,

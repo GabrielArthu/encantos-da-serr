@@ -43,6 +43,54 @@ INSERT INTO lotes (id, produto_id, produtor_id, codigo, fabricado_em, validade_e
 (5, 4, 3, 'GJB-1020', CURRENT_DATE - 16, CURRENT_DATE + 13, CURRENT_DATE - 14, 'Prateleira B · 03', 1500,  9000, FALSE),
 (6, 5, 7, 'SAL-1029', CURRENT_DATE - 7,  CURRENT_DATE + 24, CURRENT_DATE - 5,  'Câmara A · 03',     2500, 17000, TRUE);
 
+-- 3b. PRONTA ENTREGA: um lote para mais 26 produtos, cobrindo todas as categorias menos Mel.
+-- Produtor, custo e refrigeração vêm do cadastro do produto. Saldos acima do estoque mínimo e validades acima de
+-- 15 dias, para não mudar os alertas do cenário FEFO acima. Os demais produtos seguem sob encomenda; o produto 6 (mel)
+-- fica sem saldo de propósito, porque os testes de integração o usam como item sem estoque.
+-- Colunas: id, produto, código, fabricado há (dias), vence em (dias; vazio = validade indeterminada), recebido há (dias), local, saldo.
+INSERT INTO lotes (id, produto_id, produtor_id, codigo, fabricado_em, validade_em, recebido_em, localizacao, custo_unitario_centavos, saldo_milesimos, refrigerado)
+SELECT v.id, p.id, pp.produtor_id, v.codigo, CURRENT_DATE - v.fabricado, CURRENT_DATE + v.validade, CURRENT_DATE - v.recebido, v.localizacao, pp.custo_referencia_centavos, v.saldo, p.refrigerado
+FROM (VALUES
+  -- Queijos e Iguarias
+  (7,   8, 'QSL-1124',  9,  36,           7, 'Câmara A · 04',     14000),
+  (8,  11, 'PQQ-1120', 13,  47,          11, 'Câmara A · 05',     18000),
+  (9,  37, 'PCP-1105', 28,  92,          24, 'Câmara B · 01',     12000),
+  (10, 43, 'PRP-1122', 11,  49,           9, 'Câmara A · 06',     22000),
+  (11, 46, 'QOR-1126',  7,  28,           5, 'Câmara B · 02',     10000),
+  (12, 48, 'QRJ-1125',  8,  32,           6, 'Câmara B · 03',     16000),
+  (13, 50, 'QCC-1110', 23,  67,          20, 'Câmara B · 04',     15000),
+  (14, 51, 'CMC-1121', 12,  33,          10, 'Câmara B · 05',     20000),
+  (15, 60, 'QTA-1127',  6,  29,           4, 'Câmara B · 06',     11000),
+  -- Muçarela
+  (16, 12, 'MCB-1127',  6,  24,           4, 'Câmara C · 01',     18000),
+  (17, 32, 'MNZ-1128',  5,  25,           3, 'Câmara C · 02',     24000),
+  (18, 35, 'MTR-1126',  7,  23,           5, 'Câmara C · 03',     16000),
+  -- Biscoitos e Desidratados
+  (19, 15, 'BMM-1112', 21,  69,          18, 'Prateleira B · 04', 20000),
+  (20, 40, 'PLN-1117', 16,  74,          13, 'Prateleira D · 01', 30000),
+  (21, 56, 'CPT-1109', 24,  96,          21, 'Prateleira D · 02', 26000),
+  -- Carnes e Defumados
+  (22, 22, 'CNL-1118', 15,  75,          12, 'Câmara A · 07',     12000),
+  (23, 39, 'PSD-1124',  9,  36,           7, 'Câmara A · 08',     16000),
+  (24, 67, 'SLD-1119', 14,  46,          11, 'Câmara A · 09',     28000),
+  -- Doces
+  (25, 23, 'DLP-1114', 19,  71,          16, 'Prateleira B · 05', 24000),
+  (26, 27, 'GCU-1106', 27, 153,          24, 'Prateleira B · 02', 30000),
+  -- Bebidas (validade indeterminada)
+  (27, 16, 'CBN-1015', 49, NULL::INTEGER, 40, 'Prateleira C · 03', 18000),
+  (28, 18, 'CEC-0920', 74, NULL,          60, 'Prateleira C · 04', 24000),
+  (29, 21, 'CPR-0901', 93, NULL,          63, 'Prateleira C · 01', 14000),
+  -- Geléias e Molhos
+  (30, 24, 'GPP-1103', 30, 150,          27, 'Prateleira D · 03', 22000),
+  (31, 26, 'GAD-1107', 26, 154,          23, 'Prateleira D · 04', 18000),
+  -- Kits
+  (32,  9, 'KPV-1125',  8,  37,           6, 'Prateleira B · 06', 14000)
+) AS v(id, produto_id, codigo, fabricado, validade, recebido, localizacao, saldo)
+JOIN produtos p ON p.id = v.produto_id
+JOIN produtos_produtores pp ON pp.produto_id = p.id
+ON CONFLICT DO NOTHING;
+-- fim 3b
+
 INSERT INTO movimentos_estoque (chave_idempotencia, lote_id, tipo, quantidade_milesimos, motivo)
 SELECT 'seed-entrada-' || id, id, 'entrada', saldo_milesimos, 'Saldo inicial' FROM lotes;
 

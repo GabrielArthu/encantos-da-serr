@@ -94,7 +94,7 @@ function telaInicio() {
   return `
     <section class="vitrine">
       <h1>Sabores da Serra da Canastra</h1>
-      <p>Monte o pedido. A equipe calcula o frete para o seu endereço${prazo ? ` em até ${plural(prazo, 'hora útil', 'horas úteis')}` : ''} e você só paga depois de aprovar.</p>
+      <p>Monte o pedido. A equipe calcula o frete para o seu endereço${prazo ? ` em até ${plural(prazo, 'hora útil', 'horas úteis')}` : ''} e você ${semCobranca() ? 'confirma o total antes de fechar. Demonstração: nenhum pagamento é cobrado.' : 'só paga depois de aprovar.'}</p>
     </section>
     <form class="busca" role="search" data-form="busca">
       <label class="so-leitor" for="busca">Buscar produto</label>
@@ -142,7 +142,7 @@ function telaProduto(slug) {
         <div class="selos">${selos(p)}${p.refrigerado ? '<span class="selo azul">Refrigerado</span>' : ''}</div>
         <div class="produto-preco grande">${precoDe(p)}</div>
         ${p.apresentacao && !semPeso ? `<p class="apoio">Apresentação: ${esc(p.apresentacao)}</p>` : ''}
-        <p class="apoio">${p.disponivel ? 'Pronta entrega: sai na separação assim que o pagamento é confirmado.' : 'Sob encomenda: você pode pedir normalmente e a equipe confirma o prazo junto com a cotação do frete.'}</p>
+        <p class="apoio">${p.disponivel ? `Pronta entrega: sai na separação assim que ${semCobranca() ? 'você aceita a cotação do frete' : 'o pagamento é confirmado'}.` : 'Sob encomenda: você pode pedir normalmente e a equipe confirma o prazo junto com a cotação do frete.'}</p>
         ${p.maior_idade ? '<p class="nota">Bebida alcoólica. Venda só para maiores de 18 anos.</p>' : ''}
         <div class="comprar" data-controle="${p.id}">${controleQuantidade(p, 'cheio grande')}</div>
         <a class="botao suave cheio" href="#/carrinho" ${quantidadeNoCarrinho(p.id) ? '' : 'hidden'} data-ver-carrinho>Ver carrinho${icone('seta')}</a>
@@ -196,7 +196,7 @@ function telaCarrinho() {
           <div><label for="ocasiao">Ocasião <small>(opcional)</small></label><input id="ocasiao" name="ocasiao" maxlength="100" value="${esc(e.ocasiao)}" placeholder="Aniversário"></div>
           <div><label for="texto_cartao">Texto do cartão <small>(opcional)</small></label><input id="texto_cartao" name="texto_cartao" maxlength="300" value="${esc(e.texto_cartao)}"></div>
         </div>
-        <p class="apoio">O valor da personalização vem junto com a cotação do frete, para você aprovar antes de pagar.</p>
+        <p class="apoio">O valor da personalização vem junto com a cotação do frete, para você aprovar antes de ${semCobranca() ? 'fechar o pedido' : 'pagar'}.</p>
       </div>
 
       ${alcool ? `<label class="alternar obrigatorio"><input type="checkbox" name="maioridade" ${e.maioridade ? 'checked' : ''}><span>Declaro que tenho 18 anos ou mais (o carrinho tem bebida alcoólica).</span></label>` : ''}
@@ -205,7 +205,7 @@ function telaCarrinho() {
         <div><dt>Produtos</dt><dd>${brl(subtotalDoCarrinho())}</dd></div>
         <div><dt>Frete</dt><dd class="pendente">A calcular pela equipe</dd></div>
       </dl>
-      <div class="nota">${icone('caminhao')}<p>O frete não entra agora. Depois do envio, a equipe calcula para o seu endereço${prazo ? ` em até ${plural(prazo, 'hora útil', 'horas úteis')}` : ''} e você confirma o total antes de pagar.${encomenda ? ' Itens sob encomenda têm o prazo confirmado na mesma cotação.' : ''}</p></div>
+      <div class="nota">${icone('caminhao')}<p>O frete não entra agora. Depois do envio, a equipe calcula para o seu endereço${prazo ? ` em até ${plural(prazo, 'hora útil', 'horas úteis')}` : ''} e você confirma o total${semCobranca() ? '. Demonstração: nenhum pagamento é cobrado.' : ' antes de pagar.'}${encomenda ? ' Itens sob encomenda têm o prazo confirmado na mesma cotação.' : ''}</p></div>
       ${logado() && end ? `<p class="apoio">Entrega em: ${esc(end.logradouro)}, ${esc(end.numero)} · ${esc(end.bairro)} · ${esc(end.cidade)}/${esc(end.uf)}. <a href="#/conta">Alterar</a></p>` : ''}
       <p class="erro" role="alert"></p>
       <button class="botao cheio grande" type="submit">${logado() ? 'Enviar pedido para cotação' : 'Entrar para enviar o pedido'}${icone('seta')}</button>

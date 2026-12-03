@@ -1,5 +1,6 @@
 /**
  * Fluxo do pedido da loja: carrinho → cotação de frete pela equipe → aceite do cliente → cobrança → Kanban.
+ * Em modo demonstração não há cobrança: o aceite aprova o pedido e ele segue direto para a separação.
  * O card é o mesmo pedido do ERP; aqui ficam as regras que só existem para a loja.
  */
 const db = require('../db');
@@ -154,7 +155,7 @@ async function publicarCotacao(client, pedidoId, corpo, usuario) {
   return cot;
 }
 
-/** Aceite pelo cliente: grava os valores no pedido, abre a conta a receber e cria a cobrança. */
+/** Aceite pelo cliente: grava os valores no pedido, abre a conta a receber e cria a cobrança (ou aprova na hora, em demonstração). */
 async function aceitarCotacao(client, pedidoId, revisao, user) {
   const pedido = await pedidos.lockPedido(client, pedidoId);
   const cot = (await client.query('SELECT *, (valida_ate < CURRENT_TIMESTAMP) AS vencida FROM cotacoes_frete WHERE pedido_id = $1 AND revisao = $2 FOR UPDATE', [pedido.id, revisao])).rows[0];
@@ -200,11 +201,17 @@ async function aceitarCotacao(client, pedidoId, revisao, user) {
   if (conta.valor_centavos !== cot.total_centavos) throw new HttpError(409, 'O total do pedido mudou depois da cotação. Peça uma nova cotação.');
   await client.query("UPDATE cobrancas SET status = 'cancelada' WHERE pedido_id = $1 AND status = 'criada'", [pedido.id]);
   const provedor = pagamentos.modo();
+  await eventos.resolverAvisos(client, pedido.id, ['cotacao_pronta']);
+  if (provedor === 'demonstracao') {
+    await eventos.sistema(client, pedido.id, `Cotação aceita. Total: ${brl(cot.total_centavos)}.`);
+    await audit(client, 'cotacao_frete', cot.id, 'aceitar', user, { pedido_id: pedido.id, revisao: cot.revisao, cobranca: null });
+    const aprovacao = await pagamentos.aprovarSemCobranca(client, pedido.id, `aprovacao-demo-${pedido.id}-r${cot.revisao}`);
+    return { ok: true, cobranca_id: null, aprovado: true, ...aprovacao };
+  }
   const cobranca = (await client.query(`
     INSERT INTO cobrancas (pedido_id, cotacao_id, provedor, order_nsu, valor_centavos) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
   [pedido.id, cot.id, provedor, `${pedido.numero}-r${cot.revisao}`, cot.total_centavos])).rows[0];
 
-  await eventos.resolverAvisos(client, pedido.id, ['cotacao_pronta']);
   await eventos.sistema(client, pedido.id, provedor === 'infinitepay'
     ? `Cotação aceita. Total: ${brl(cot.total_centavos)}. O pagamento é feito por Pix ou cartão na página segura da InfinitePay.`
     : `Cotação aceita. Total: ${brl(cot.total_centavos)}. A equipe vai enviar os dados para pagamento por aqui.`);
@@ -282,17 +289,27 @@ async function mensagens(client, pedidoId, { internas }) {
 // Leitura para a loja
 // ---------------------------------------------------------------------------
 const ETAPAS_CLIENTE = [['enviado', 'Pedido enviado'], ['cotacao', 'Frete calculado'], ['pagamento', 'Pagamento'], ['separacao', 'Separação'], ['envio', 'Envio'], ['entrega', 'Entrega']];
+const ETAPA_SEM_COBRANCA = { pagamento: 'Aprovação' };
 const ORDEM_STATUS = ['novo', 'analise', 'orcamento', 'aguardando_pagamento', 'separacao', 'pronto', 'transito', 'entregue'];
 
-/** Traduz a etapa interna para o que o cliente precisa saber e fazer. Função pura. */
-function situacao(pedido, { cotacao, selo, modoPagamento }) {
+/**
+ * Traduz a etapa interna para o que o cliente precisa saber e fazer. Função pura.
+ * `semCobranca`: pedido aprovado sem pagamento (demonstração); a loja não fala em pagamento que não existiu.
+ */
+function situacao(pedido, { cotacao, selo, modoPagamento, semCobranca = false }) {
   const s = (codigo, rotulo, descricao, etapa, tom = 'info') => ({ codigo, rotulo, descricao, etapa, tom });
   if (pedido.status === 'cancelado') return s('cancelado', 'Cancelado', pedido.motivo_cancelamento || 'Pedido cancelado.', -1, 'cinza');
   if (pedido.status === 'entregue') return s('entregue', 'Entregue', 'Pedido entregue. Bom proveito!', 6, 'ok');
   if (pedido.status === 'transito') return s('transito', 'A caminho', 'Seu pedido saiu para entrega.', 4, 'info');
   if (pedido.status === 'pronto') return s('pronto', 'Pronto para envio', 'Embalado e aguardando a coleta.', 4, 'info');
-  if (pedido.status === 'separacao') return s('separacao', 'Pago · em separação', 'Pagamento confirmado. Estamos separando os produtos.', 3, 'ok');
-  if (selo === 'pago') return s('pago', 'Pagamento confirmado', 'Recebemos o pagamento. A equipe está liberando a separação.', 3, 'ok');
+  if (pedido.status === 'separacao') {
+    return semCobranca ? s('separacao', 'Aprovado · em separação', 'Pedido aprovado. Estamos separando os produtos.', 3, 'ok')
+      : s('separacao', 'Pago · em separação', 'Pagamento confirmado. Estamos separando os produtos.', 3, 'ok');
+  }
+  if (selo === 'pago') {
+    return semCobranca ? s('pago', 'Pedido aprovado', 'Pedido aprovado. A equipe está liberando a separação.', 3, 'ok')
+      : s('pago', 'Pagamento confirmado', 'Recebemos o pagamento. A equipe está liberando a separação.', 3, 'ok');
+  }
   if (pedido.status === 'aguardando_pagamento' && cotacao?.status === 'publicada') return s('cotacao_pronta', 'Nova cotação: confirme', 'A equipe enviou uma nova cotação para este pedido.', 1, 'acao');
   if (pedido.status === 'aguardando_pagamento') {
     return s('aguardando_pagamento', 'Aguardando pagamento', modoPagamento === 'infinitepay'
@@ -313,19 +330,25 @@ const SELECT_PEDIDO_LOJA = `
         AND m.criado_em > COALESCE(p.cliente_leu_em, '-infinity')) AS nao_lidas,
     (SELECT row_to_json(c) FROM (SELECT revisao, frete_centavos, adicional_centavos, desconto_centavos, total_centavos, modalidade, prazo_entrega_dias, observacao, valida_ate, status
         FROM cotacoes_frete c WHERE c.pedido_id = p.id ORDER BY (c.status = 'publicada') DESC, c.revisao DESC LIMIT 1) c) AS cotacao,
-    (SELECT row_to_json(f) FROM (SELECT saldo_centavos, recebido_centavos, status_financeiro FROM vw_contas_receber_saldos s WHERE s.pedido_id = p.id) f) AS financeiro
+    (SELECT row_to_json(f) FROM (SELECT saldo_centavos, recebido_centavos, status_financeiro FROM vw_contas_receber_saldos s WHERE s.pedido_id = p.id) f) AS financeiro,
+    EXISTS (SELECT 1 FROM pagamentos pg JOIN contas_receber cr ON cr.id = pg.conta_receber_id
+        WHERE cr.pedido_id = p.id AND cr.cancelada_em IS NULL AND pg.meio = '${pagamentos.MEIO_DEMONSTRACAO}' AND pg.estornado_em IS NULL) AS aprovado_sem_cobranca
   FROM pedidos p`;
 
 function apresentar(p) {
   const modoPagamento = pagamentos.modo();
   const selo = rules.paymentBadge(p, p.financeiro);
-  const sit = situacao(p, { cotacao: p.cotacao, selo, modoPagamento });
+  const antesDoAceite = ['novo', 'analise', 'orcamento'].includes(p.status);
+  // Sem cobrança: o pedido já foi aprovado assim, ou ainda vai ser aceito com a loja em modo demonstração.
+  const semCobranca = Boolean(p.aprovado_sem_cobranca) || (modoPagamento === 'demonstracao' && antesDoAceite);
+  const sit = situacao(p, { cotacao: p.cotacao, selo, modoPagamento, semCobranca });
   const valoresDefinidos = p.cotacao && ['publicada', 'aceita'].includes(p.cotacao.status);
   const antesDoPagamento = ['novo', 'analise', 'orcamento', 'aguardando_pagamento'].includes(p.status) && !(p.financeiro?.recebido_centavos > 0);
   return {
     id: p.id, numero: p.numero, status: p.status, tipo: p.tipo, criado_em: p.criado_em, entrega_prevista_em: p.entrega_prevista_em,
     situacao: sit,
-    etapas: ETAPAS_CLIENTE.map(([id, rotulo], i) => ({ id, rotulo, feita: sit.etapa > i, atual: sit.etapa === i })),
+    etapas: ETAPAS_CLIENTE.map(([id, rotulo], i) => ({ id, rotulo: (semCobranca && ETAPA_SEM_COBRANCA[id]) || rotulo, feita: sit.etapa > i, atual: sit.etapa === i })),
+    sem_cobranca: semCobranca,
     subtotal_centavos: p.subtotal_centavos,
     // Enquanto a equipe não cota, o total é só o dos produtos: a loja nunca mostra frete estimado.
     frete_centavos: valoresDefinidos ? p.cotacao.frete_centavos : null,
@@ -440,7 +463,7 @@ async function assumir(client, pedidoId, usuario) {
 }
 
 // ---------------------------------------------------------------------------
-// Rotina periódica: cotações que expiram e cotações fora do prazo
+// Rotina periódica: cotações que expiram, cotações fora do prazo e, em demonstração, aceites que ficaram sem aprovação
 // ---------------------------------------------------------------------------
 async function rotina() {
   const vencidas = (await db.query("SELECT id, pedido_id FROM cotacoes_frete WHERE status = 'publicada' AND valida_ate < CURRENT_TIMESTAMP")).rows;
@@ -460,7 +483,26 @@ async function rotina() {
       titulo: `Cotação do pedido ${p.numero} fora do prazo`, detalhe: `${p.nome} aguarda o frete desde ${quando(p.cotacao_prazo_em)}. Responda pela caixa de entrada.`,
     });
   }
-  return { expiradas: vencidas.length, atrasadas: atrasados.length };
+  return { expiradas: vencidas.length, atrasadas: atrasados.length, aprovados: await aprovarParados() };
+}
+
+/**
+ * Demonstração: pedido aceito enquanto a loja ainda cobrava (antes de o modo ser ligado) não fica esperando um pagamento
+ * que ninguém vai fazer. Só entra quem tem a última cotação aceita e nenhum valor recebido.
+ */
+async function aprovarParados() {
+  if (pagamentos.modo() !== 'demonstracao') return 0;
+  const parados = (await db.query(`
+    SELECT p.id FROM pedidos p JOIN vw_contas_receber_saldos s ON s.pedido_id = p.id
+    WHERE p.origem = 'loja' AND p.status = 'aguardando_pagamento' AND s.recebido_centavos = 0 AND s.saldo_centavos > 0
+      AND (SELECT c.status FROM cotacoes_frete c WHERE c.pedido_id = p.id ORDER BY c.revisao DESC LIMIT 1) = 'aceita'`)).rows;
+  for (const { id } of parados) {
+    await db.withTransaction(async (client) => {
+      const pedido = await pedidos.lockPedido(client, id);
+      if (pedido.status === 'aguardando_pagamento') await pagamentos.aprovarSemCobranca(client, id, `aprovacao-demo-${id}-rotina`);
+    });
+  }
+  return parados.length;
 }
 
 function agendar() {
