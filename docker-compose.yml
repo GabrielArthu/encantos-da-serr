@@ -1,0 +1,96 @@
+services:
+  postgres:
+    build:
+      context: ./docker/postgres
+      dockerfile: Dockerfile
+    container_name: encantos-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: erp_user
+      POSTGRES_PASSWORD: erp_password
+      POSTGRES_DB: encantos_da_serra
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U erp_user -d encantos_da_serra"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: encantos-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ./services/api
+      dockerfile: Dockerfile
+    container_name: encantos-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      PORT: 4000
+      DATABASE_URL: postgresql://erp_user:erp_password@postgres:5432/encantos_da_serra
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: encantos_da_serra_jwt_super_secret_key_2026
+      RAG_SERVICE_URL: http://rag:8000
+      RAG_INTERNAL_TOKEN: ${RAG_INTERNAL_TOKEN:-encantos_rag_interno_dev}
+      SEED_DEMO: "true"
+      TZ: America/Sao_Paulo
+      AVISOS_INTERVALO_MIN: ${AVISOS_INTERVALO_MIN:-15}
+      AVISOS_WEBHOOK_URL: ${AVISOS_WEBHOOK_URL:-}
+      AVISOS_WEBHOOK_TOKEN: ${AVISOS_WEBHOOK_TOKEN:-}
+    ports:
+      - "4000:4000"
+
+  rag:
+    build:
+      context: ./services/rag
+      dockerfile: Dockerfile
+    container_name: encantos-rag
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://erp_user:erp_password@postgres:5432/encantos_da_serra
+      RAG_INTERNAL_TOKEN: ${RAG_INTERNAL_TOKEN:-encantos_rag_interno_dev}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
+      LANGSMITH_TRACING: ${LANGSMITH_TRACING:-false}
+      LANGSMITH_PROJECT: "encantos-da-serra-financial-rag"
+      TZ: America/Sao_Paulo
+    ports:
+      - "127.0.0.1:8001:8000"
+
+  frontend:
+    build:
+      context: ./services/frontend
+      dockerfile: Dockerfile
+    container_name: encantos-frontend
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "3001:80"
+
+volumes:
+  pgdata:
+  redisdata:
