@@ -6,6 +6,8 @@ const { audit } = require('../services/auditoria');
 const { ah, HttpError, toInt } = require('../http');
 const { authenticate, requirePermission } = require('../auth');
 const { EMPRESA } = require('./publico');
+const cobrancas = require('../services/pagamentos');
+const { despacharEnvios } = require('../services/avisos');
 
 const router = express.Router();
 router.use(authenticate, requirePermission('financeiro:ver'));
@@ -83,8 +85,11 @@ router.post('/pagamentos', requirePermission('financeiro:receber'), ah(async (re
       INSERT INTO pagamentos (conta_receber_id, chave_idempotencia, valor_centavos, meio, referencia, usuario_id)
       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`, [conta_receber_id, chave, valor_centavos, meio, referencia || null, req.user.id]);
     await audit(client, 'pagamento', rows[0].id, 'receber', req.user, { conta_receber_id, valor_centavos, meio });
-    return { pagamento: rows[0], reaproveitado: false };
+    // Pedido da loja quitado: o cliente é avisado e o card segue sozinho para a separação.
+    const loja = await cobrancas.aposPagamento(client, conta.pedido_id);
+    return { pagamento: rows[0], reaproveitado: false, loja };
   });
+  if (result.loja?.avancou !== undefined) despacharEnvios().catch(() => null);
   const conta = (await db.query(`${SELECT_CONTAS} WHERE crs.id = $1`, [conta_receber_id])).rows[0];
   res.status(result.reaproveitado ? 200 : 201).json({ ...result, conta });
 }));

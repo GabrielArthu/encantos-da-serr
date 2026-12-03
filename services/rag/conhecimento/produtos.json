@@ -1,0 +1,1560 @@
+{
+  "versao": "2026-12-03",
+  "nota": "Base curada para o assistente de produtos da loja. Fala do tipo de produto (receitas, harmonização, preparo e conservação). Peso, preço, disponibilidade e descrição vêm sempre da ficha no banco. Não inclui alegações de saúde nem lista de alérgenos: isso só vale se estiver no rótulo. A ordem das famílias importa: a primeira regra que casa com o nome do produto vence, por isso as famílias do Canastra ficam no fim (muitos nomes citam 'Serra da Canastra').",
+  "familias": [
+    {
+      "id": "kit",
+      "nome": "Kits de queijos",
+      "casa": [
+        [
+          "kit"
+        ]
+      ],
+      "sobre": "Os kits reúnem peças menores de queijos diferentes, bons para provar vários sabores, montar uma tábua ou presentear.",
+      "bebidas": [
+        "cerveja pilsen ou lager bem gelada",
+        "vinho tinto leve",
+        "suco de uva integral"
+      ],
+      "alimentos": [
+        "pães e torradas",
+        "geleia de pimenta",
+        "goiabada cascão",
+        "azeitonas e castanhas"
+      ],
+      "combina": [
+        "geleia",
+        "goiabada",
+        "cachaca",
+        "mel"
+      ],
+      "preparo": {
+        "cru": "Sirva em cubos ou lascas, tirando da geladeira uns 30 minutos antes.",
+        "grelhado": "As peças de provolone do kit podem ir para a chapa em fatias grossas."
+      },
+      "conservacao": "Mantenha as peças embaladas e refrigeradas; depois de abrir, embrulhe em papel-manteiga ou guarde em pote fechado.",
+      "receitas": [
+        "tabua_mineira",
+        "provolone_na_chapa"
+      ],
+      "contem": [
+        "lactose"
+      ]
+    },
+    {
+      "id": "chips_provolone",
+      "nome": "Chips de provolone desidratado",
+      "casa": [
+        [
+          "chips"
+        ]
+      ],
+      "sobre": "Provolone desidratado até ficar crocante, vendido em pacote. É um petisco pronto: não precisa de preparo.",
+      "bebidas": [
+        "cerveja gelada",
+        "refrigerante ou água com gás",
+        "vinho branco seco"
+      ],
+      "alimentos": [
+        "saladas, no lugar do crouton",
+        "sopas e caldos, por cima na hora de servir",
+        "tábuas de frios"
+      ],
+      "combina": [
+        "geleia",
+        "kit"
+      ],
+      "preparo": {
+        "cru": "Sirva direto do pacote. Para saladas e caldos, quebre com as mãos e coloque só na hora, para não amolecer."
+      },
+      "conservacao": "Guarde em local seco e fresco. Depois de aberto, feche bem o pacote ou passe para um pote: a umidade tira a crocância.",
+      "receitas": [
+        "salada_com_chips"
+      ],
+      "contem": [
+        "lactose"
+      ]
+    },
+    {
+      "id": "sem_lactose",
+      "nome": "Queijo Minas padrão sem lactose",
+      "casa": [
+        [
+          "sem lactose"
+        ]
+      ],
+      "sobre": "Queijo Minas padrão anunciado pelo fabricante como sem lactose. Tem massa firme e sabor suave, bom para o café da manhã e para derreter.",
+      "bebidas": [
+        "café coado",
+        "suco de laranja",
+        "vinho branco leve"
+      ],
+      "alimentos": [
+        "pão na chapa",
+        "tapioca",
+        "goiabada",
+        "omeletes e sanduíches quentes"
+      ],
+      "combina": [
+        "goiabada",
+        "geleia"
+      ],
+      "preparo": {
+        "cru": "Fatiado no pão ou em cubos na salada.",
+        "grelhado": "Doura bem na frigideira antiaderente, em fatias de 1 cm.",
+        "derrete": "Derrete de forma cremosa em sanduíches, tapiocas e omeletes."
+      },
+      "conservacao": "Mantenha refrigerado e bem fechado depois de aberto.",
+      "receitas": [
+        "romeu_e_julieta",
+        "queijo_quente_na_chapa"
+      ],
+      "contem": []
+    },
+    {
+      "id": "romeu_julieta",
+      "nome": "Queijo Romeu e Julieta",
+      "casa": [
+        [
+          "romeu"
+        ]
+      ],
+      "sobre": "Queijo artesanal que já vem com goiabada, a combinação mineira clássica de salgado com doce.",
+      "bebidas": [
+        "café coado sem açúcar",
+        "cachaça envelhecida em dose pequena",
+        "espumante moscatel"
+      ],
+      "alimentos": [
+        "torradas",
+        "castanhas",
+        "sorvete de creme"
+      ],
+      "combina": [
+        "cachaca",
+        "biscoito"
+      ],
+      "preparo": {
+        "cru": "Sirva em fatias, como sobremesa ou no café da tarde.",
+        "grelhado": "Fatias rápidas na frigideira antiaderente deixam o queijo macio e a goiabada mais cremosa. Fogo médio, cerca de 1 minuto por lado."
+      },
+      "conservacao": "Mantenha refrigerado. Tire da geladeira uns 20 minutos antes de servir.",
+      "receitas": [
+        "romeu_e_julieta"
+      ],
+      "contem": [
+        "lactose"
+      ]
+    },
+    {
+      "id": "trufado_doce",
+      "nome": "Queijos trufados doces",
+      "casa": [
+        [
+          "trufado",
+          "goiabada"
+        ],
+        [
+          "trufado",
+          "doce de leite"
+        ],
+        [
+          "trufado",
+          "avela"
+        ]
+      ],
+      "sobre": "Queijo artesanal recheado com um doce (goiabada, doce de leite ou creme de avelã). Funciona como sobremesa pronta.",
+      "bebidas": [
+        "café coado",
+        "licor ou cachaça envelhecida em dose pequena",
+        "espumante moscatel"
+      ],
+      "alimentos": [
+        "frutas frescas, como morango e banana",
+        "castanhas",
+        "biscoitos amanteigados"
+      ],
+      "combina": [
+        "biscoito",
+        "cachaca"
+      ],
+      "preparo": {
+        "cru": "Sirva em fatias, em temperatura ambiente, para o recheio ficar macio.",
+        "assado": "Poucos minutos em forno médio amolecem o recheio. Fique de olho para o queijo não escorrer."
+      },
+      "conservacao": "Mantenha refrigerado e bem embalado.",
+      "receitas": [
+        "tabua_doce"
+      ],
+      "contem": [
+        "lactose"
+      ]
+    },
+    {
+      "id": "trufado_salgado",
+      "nome": "Queijos trufados com requeijão",
+      "casa": [
+        [
+          "trufado"
+        ],
+        [
+          "bombolone"
+        ]
+      ],
+      "sobre": "Queijo recheado com requeijão mineiro e, conforme a peça, bacon, azeitona ou tomate seco. O recheio cremoso aparece ao cortar.",
+      "bebidas": [
+        "cerveja pilsen ou lager",
+        "vinho tinto leve e frutado",
+        "vinho branco seco"
+      ],
+      "alimentos": [
+        "pão italiano ou torradas",
+        "geleia de pimenta",
+        "carnes grelhadas"
+      ],
+      "combina": [
+        "geleia",
+        "salame",
+        "kit"
+      ],
+      "preparo": {
+        "cru": "Fatie e sirva em temperatura ambiente.",
+        "assado": "No forno médio (180 °C) por 8 a 10 minutos, o recheio fica cremoso. Asse em refratário, porque o requeijão escorre.",
+        "grelhado": "Fatias grossas na chapa bem quente, 1 a 2 minutos por lado.",
+        "frito": "Não é o melhor queijo para fritura por imersão: o recheio vaza. Prefira o forno ou a chapa."
+      },
+      "conservacao": "Mantenha refrigerado. Depois de cortado, guarde em pote fechado e consuma em poucos dias.",
+      "receitas": [
+        "trufado_ao_forno",
+        "tabua_mineira"
+      ],
+      "contem": [
+        "lactose"
+      ]
+    },
+    {
+      "id": "provolone_recheado",
+      "nome": "Provolone recheado",
+      "casa": [
+        [
+          "provolone",
+          "recheado"
+        ]
+      ],
+      "sobre": "Provolone com recheio de defumado (picanha suína ou salaminho). O defumado tempera o queijo de dentro para fora.",
+      "bebidas": [
+        "cerveja pilsen ou IPA leve",
+        "vinho tinto de corpo médio, como Malbec ou Cabernet",
+        "cachaça branca em dose pequena"
+      ],
+      "alimentos": [
+        "pão de alho",
+        "farofa",
+        "vinagrete",
+        "geleia de pimenta"
+      ],
+      "combina": [
+        "geleia",
+        "cachaca",
+        "carne_lata"
+      ],
+      "preparo": {
+        "cru": "Fatiado fino, em tábuas e sanduíches.",
+        "grelhado": "É onde ele mais rende: fatias de 2 cm na chapa ou na grelha bem quente, 2 a 3 minutos por lado, até dourar por fora e amolecer por dentro.",
+        "assado": "No forno a 200 °C por cerca de 10 minutos, em refratário.",
+        "frito": "Dá para empanar e fritar em cubos, mas o recheio pode soltar. Na chapa o resultado é mais seguro."
+      },
+      "conservacao": "Mantenha refrigerado e embalado.",
+      "receitas": [
+        "provolone_na_chapa",
+        "tabua_mineira"
+      ],
+      "contem": [
+        "carne_suina",
+        "lactose"
+      ]
+    },
+    {
+      "id": "provolone",
+      "nome": "Provolone",
+      "casa": [
+        [
+          "provolone"
+        ],
+        [
+          "provoleto"
+        ]
+      ],
+      "sobre": "Queijo de massa filada, firme e levemente picante. A versão defumada tem aroma de fumaça mais marcado. Derrete bem e aguenta calor alto, por isso é o queijo do churrasco.",
+      "bebidas": [
+        "cerveja pilsen, lager ou IPA leve",
+        "vinho tinto de corpo médio, como Malbec ou Cabernet Sauvignon",
+        "cachaça branca em dose pequena"
+      ],
+      "alimentos": [
+        "orégano e azeite",
+        "geleia de pimenta",
+        "pão de alho",
+        "linguiça e carnes na brasa"
+      ],
+      "combina": [
+        "geleia",
+        "salame",
+        "cachaca"
+      ],
+      "preparo": {
+        "cru": "Em cubos ou lascas, como petisco.",
+        "frito": "Fica muito bom empanado: cubos passados em farinha, ovo e farinha de rosca, fritos em óleo quente até dourar.",
+        "assado": "No forno a 200 °C por 8 a 10 minutos, em refratário, até borbulhar.",
+        "grelhado": "Fatias de 2 cm na chapa ou na grelha bem quente, 2 a 3 minutos por lado. Vire só uma vez.",
+        "derrete": "Derrete puxando, bom para sanduíches quentes, pizzas e gratinados."
+      },
+      "conservacao": "Mantenha refrigerado. Depois de aberto, embrulhe em papel-manteiga ou guarde em pote fechado.",
+      "receitas": [
+        "provolone_na_chapa",
+        "provolone_a_milanesa",
+        "tabua_mineira"
+      ],
+      "contem": [
+        "lactose"
+      ]
+    },
+    {
+      "id": "parmesao",
+      "nome": "Parmesão artesanal",
+      "casa": [
+        [
+          "parmesao"
+        ]
+      ],
+      "sobre": "Queijo curado de massa dura, salgado e de sabor concentrado. As versões da casa trazem cura com café, manjericão, defumação ou capa preta.",
+      "bebidas": [
+        "vinho tinto encorpado",
+        "espumante brut",
+        "cerveja escura ou bock"
+      ],
+      "alimentos": [
+        "mel",
+        "frutas secas e castanhas",
+        "massas e risotos",
+        "sopas e caldos"
+      ],
+      "combina": [
+        "mel",
+        "geleia",
+        "cachaca"
+      ],
+      "preparo": {
+        "cru": "Em lascas, com mel ou frutas secas.",
+        "assado": "Ralado em montinhos no forno, vira um crocante para acompanhar saladas e sopas.",
+        "derrete": "Ralado, engrossa e dá sabor a molhos, risotos e pão de queijo.",
+        "frito": "Não é indicado para fritar em cubos: é duro e salgado. Use ralado."
+      },
+      "conservacao": "Mantenha refrigerado, embrulhado em papel-manteiga. Ralado, guarde em pote fechado.",
+      "receitas": [
+        "crocante_de_parmesao",
+        "pao_de_queijo",
+        "tabua_mineira"
+      ],
+      "contem": [
+        "lactose"
+      ]
+    },
+    {
+      "id": "mucarela",
+      "nome": "Muçarela artesanal",
+      "casa": [
+        [
+          "mucarela"
+        ],
+        [
+          "tranca"
+        ],
+        [
+          "trancinha"
+        ],
+        [
+          "nozinho"
+        ],
+        [
+          "cabacinha"
+        ]
+      ],
+      "sobre": "Queijo de massa filada, macio e de sabor suave, moldado em nozinho, palito, trança ou cabacinha. As versões temperadas levam ervas, tomate seco ou vinho.",
+      "bebidas": [
+        "vinho branco leve, como Sauvignon Blanc",
+        "cerveja pilsen",
+        "suco de uva branco ou limonada"
+      ],
+      "alimentos": [
+        "tomate e manjericão",
+        "azeite e ervas",
+        "pães e torradas",
+        "saladas e massas"
+      ],
+      "combina": [
+        "geleia",
+        "chips_provolone"
+      ],
+      "preparo": {
+        "cru": "É a melhor forma de aproveitar a textura: puro, marinado no azeite ou em saladas.",
+        "frito": "O palito empanado dá um bom petisco. Empane duas vezes e deixe gelar antes de fritar, para não vazar.",
+        "assado": "Derrete rápido no forno: use para finalizar pizzas, massas e sanduíches.",
+        "derrete": "Derrete de forma elástica e suave."
+      },
+      "conservacao": "Mantenha refrigerada e consuma logo depois de aberta: é um queijo fresco e perde textura rápido.",
+      "receitas": [
+        "nozinho_marinado",
+        "caprese_mineira"
+      ],
+      "contem": [
+        "lactose"
+      ]
+    },
+    {
+      "id": "requeijao_raspa",
+      "nome": "Requeijão de raspa",
+      "casa": [
+        [
+          "requeijao",
+          "raspa"
+        ]
+      ],
+      "sobre": "Requeijão mineiro de corte, feito com a raspa dourada do tacho. É firme, de cor caramelo e sabor levemente tostado.",
+      "bebidas": [
+        "café coado",
+        "cachaça envelhecida em dose pequena",
+        "cerveja escura"
+      ],
+      "alimentos": [
+        "pão de sal",
+        "mel ou melado",
+        "broa de milho",
+        "goiabada"
+      ],
+      "combina": [
+        "mel",
+        "goiabada",
+        "biscoito"
+      ],
+      "preparo": {
+        "cru": "Fatiado, no café da manhã ou da tarde.",
+        "grelhado": "Fatias na frigideira antiaderente douram em 1 a 2 minutos por lado e ficam macias por dentro.",
+        "derrete": "Amolece sem escorrer muito; bom em pão na chapa."
+      },
+      "conservacao": "Mantenha refrigerado e embalado.",
+      "receitas": [
+        "requeijao_grelhado_com_mel"
+      ],
+      "contem": [
+        "lactose"
+      ]
+    },
+    {
+      "id": "maturador",
+      "nome": "Maturador de queijo",
+      "casa": [
+        [
+          "maturador"
+        ]
+      ],
+      "sobre": "Pelo nome, é um acessório de MDF para guardar e maturar queijo. A ficha não traz medidas nem instruções: confirme os detalhes com a equipe pelo WhatsApp da loja antes de comprar.",
+      "bebidas": [],
+      "alimentos": [],
+      "combina": [
+        "canastra_curado",
+        "canastra_meia_cura"
+      ],
+      "preparo": {},
+      "conservacao": "Limpe com pano seco ou levemente úmido e deixe em local arejado.",
+      "receitas": [],
+      "contem": []
+    },
+    {
+      "id": "biscoito",
+      "nome": "Biscoito de nata recheado",
+      "casa": [
+        [
+          "biscoito"
+        ]
+      ],
+      "sobre": "Biscoito amanteigado de nata com recheio de goiabada ou doce de leite, vendido em pote.",
+      "bebidas": [
+        "café coado",
+        "chá preto ou de erva-doce",
+        "leite gelado"
+      ],
+      "alimentos": [
+        "queijo Canastra meia cura",
+        "sorvete de creme",
+        "frutas"
+      ],
+      "combina": [
+        "canastra_meia_cura",
+        "doce_de_leite"
+      ],
+      "preparo": {
+        "cru": "Pronto para servir. Vai bem no café da tarde e para presentear."
+      },
+      "conservacao": "Guarde o pote bem fechado, em local seco e fresco.",
+      "receitas": [
+        "tabua_doce"
+      ],
+      "contem": [
+        "lactose"
+      ]
+    },
+    {
+      "id": "pipoca",
+      "nome": "Pipoca doce",
+      "casa": [
+        [
+          "pipoca"
+        ]
+      ],
+      "sobre": "Pipoca doce coberta, vendida em pacote. É um petisco pronto.",
+      "bebidas": [
+        "café",
+        "leite gelado",
+        "refrigerante"
+      ],
+      "alimentos": [
+        "sorvete de creme, por cima",
+        "mesa de doces"
+      ],
+      "combina": [
+        "biscoito"
+      ],
+      "preparo": {
+        "cru": "Pronta para servir."
+      },
+      "conservacao": "Guarde em local seco e feche bem o pacote depois de aberto.",
+      "receitas": [],
+      "contem": []
+    },
+    {
+      "id": "goiabada",
+      "nome": "Goiabada cascão",
+      "casa": [
+        [
+          "goiabada"
+        ]
+      ],
+      "sobre": "Doce de goiaba em ponto de corte, com pedaços da casca da fruta, o que dá textura e sabor mais marcado que a goiabada lisa.",
+      "bebidas": [
+        "café coado sem açúcar",
+        "cachaça envelhecida em dose pequena",
+        "espumante moscatel"
+      ],
+      "alimentos": [
+        "queijo Canastra ou Minas",
+        "requeijão",
+        "sorvete de creme",
+        "bolos e tortas"
+      ],
+      "combina": [
+        "canastra_meia_cura",
+        "canastra_curado",
+        "requeijao_raspa",
+        "biscoito"
+      ],
+      "preparo": {
+        "cru": "Em fatias com queijo: é o Romeu e Julieta.",
+        "derrete": "Derretida com um pouco de água vira calda para sorvete, panqueca e cheesecake.",
+        "assado": "Em cubos, recheia bolos, pastéis de forno e pão de queijo."
+      },
+      "conservacao": "Fechada, guarde em local seco e fresco. Depois de aberta, mantenha em pote fechado; na geladeira dura mais.",
+      "receitas": [
+        "romeu_e_julieta",
+        "calda_de_goiabada"
+      ],
+      "contem": []
+    },
+    {
+      "id": "doce_de_leite",
+      "nome": "Doce de leite",
+      "casa": [
+        [
+          "doce de leite"
+        ]
+      ],
+      "sobre": "Doce de leite mineiro. Na palha, vem em ponto firme, de corte, embrulhado na palha de milho.",
+      "bebidas": [
+        "café coado sem açúcar",
+        "cachaça envelhecida em dose pequena"
+      ],
+      "alimentos": [
+        "queijo Canastra meia cura",
+        "banana",
+        "pão de sal",
+        "bolos"
+      ],
+      "combina": [
+        "canastra_meia_cura",
+        "biscoito"
+      ],
+      "preparo": {
+        "cru": "Sirva em pedaços com queijo ou com o café."
+      },
+      "conservacao": "Guarde em local seco e fresco, bem embalado.",
+      "receitas": [
+        "tabua_doce"
+      ],
+      "contem": [
+        "lactose"
+      ]
+    },
+    {
+      "id": "mel",
+      "nome": "Mel silvestre",
+      "casa": [
+        [
+          "mel"
+        ]
+      ],
+      "sobre": "Mel de florada silvestre, de sabor mais marcado que o mel de laranjeira. Cristalizar é natural e não indica que estragou.",
+      "bebidas": [
+        "chás",
+        "café",
+        "limonada"
+      ],
+      "alimentos": [
+        "queijos curados, como parmesão e Canastra",
+        "requeijão de raspa",
+        "iogurte e frutas",
+        "pães e torradas"
+      ],
+      "combina": [
+        "parmesao",
+        "canastra_curado",
+        "requeijao_raspa"
+      ],
+      "preparo": {
+        "cru": "Um fio sobre queijo curado é a forma mais simples de usar.",
+        "assado": "Pincelado em carnes e legumes no fim do forno, carameliza e dá brilho."
+      },
+      "conservacao": "Guarde fechado, em temperatura ambiente e longe do sol. Não precisa de geladeira. Se cristalizar, aqueça em banho-maria morno.",
+      "receitas": [
+        "molho_de_mel_e_mostarda",
+        "requeijao_grelhado_com_mel"
+      ],
+      "contem": []
+    },
+    {
+      "id": "geleia",
+      "nome": "Geleias e molhos de pimenta",
+      "casa": [
+        [
+          "geleia"
+        ],
+        [
+          "molho"
+        ]
+      ],
+      "sobre": "Geleias e molhos agridoces de pimenta, em versões com pequi, abacaxi defumado, alho caramelizado e extra forte. Equilibram doce, ácido e picante.",
+      "bebidas": [
+        "cerveja pilsen ou weiss",
+        "vinho branco aromático",
+        "caipirinha"
+      ],
+      "alimentos": [
+        "queijos na chapa, como provolone",
+        "queijos cremosos e requeijão",
+        "carnes de porco e frango",
+        "torradas e canapés"
+      ],
+      "combina": [
+        "provolone",
+        "trufado_salgado",
+        "picanha_suina",
+        "mucarela"
+      ],
+      "preparo": {
+        "cru": "Sirva ao lado de queijos e torradas.",
+        "assado": "Pincele em carnes nos últimos 5 a 10 minutos de forno ou grelha, para caramelizar sem queimar."
+      },
+      "conservacao": "Fechado, guarde em local seco e fresco. Depois de aberto, mantenha na geladeira.",
+      "receitas": [
+        "canape_de_geleia",
+        "provolone_na_chapa"
+      ],
+      "contem": [
+        "pimenta"
+      ]
+    },
+    {
+      "id": "cachaca_banana",
+      "nome": "Cachaça com banana",
+      "casa": [
+        [
+          "cachaca",
+          "banana"
+        ]
+      ],
+      "sobre": "Bebida artesanal de cachaça com banana, doce e aromática, servida como licor. Bebida alcoólica: venda só para maiores de 18 anos.",
+      "bebidas": [],
+      "alimentos": [
+        "doce de leite",
+        "queijo meia cura",
+        "sobremesas com banana ou canela"
+      ],
+      "combina": [
+        "doce_de_leite",
+        "canastra_meia_cura",
+        "biscoito"
+      ],
+      "preparo": {
+        "cru": "Sirva gelada, em dose pequena, depois da refeição."
+      },
+      "conservacao": "Guarde a garrafa fechada, em pé, longe do sol e do calor.",
+      "receitas": [],
+      "contem": [
+        "alcool"
+      ]
+    },
+    {
+      "id": "cachaca",
+      "nome": "Cachaça mineira",
+      "casa": [
+        [
+          "cachaca"
+        ],
+        [
+          "pinga"
+        ]
+      ],
+      "sobre": "Destilado de caldo de cana. A prata (branca) é mais fresca e direta, boa para drinques. A ouro e as envelhecidas passam por madeira e ganham cor, maciez e notas de baunilha e especiarias, melhores para beber pura. Bebida alcoólica: venda só para maiores de 18 anos.",
+      "bebidas": [],
+      "alimentos": [
+        "queijo Canastra curado",
+        "torresmo e carnes defumadas",
+        "goiabada com queijo",
+        "doce de leite"
+      ],
+      "combina": [
+        "canastra_curado",
+        "provolone_recheado",
+        "picanha_suina",
+        "goiabada"
+      ],
+      "preparo": {
+        "cru": "Envelhecida: pura, em dose pequena, em temperatura ambiente. Prata: gelada ou em caipirinha."
+      },
+      "conservacao": "Guarde a garrafa fechada, em pé, longe do sol e do calor. Não precisa de geladeira.",
+      "receitas": [
+        "caipirinha"
+      ],
+      "contem": [
+        "alcool"
+      ]
+    },
+    {
+      "id": "carne_lata",
+      "nome": "Carne na lata",
+      "casa": [
+        [
+          "carne",
+          "lata"
+        ]
+      ],
+      "sobre": "Carne de porco cozida e conservada na própria gordura, à moda mineira. Já vem pronta: é só aquecer.",
+      "bebidas": [
+        "cerveja pilsen",
+        "cachaça branca em dose pequena",
+        "vinho tinto de corpo médio"
+      ],
+      "alimentos": [
+        "mandioca cozida",
+        "arroz, feijão e couve",
+        "angu ou polenta",
+        "farofa"
+      ],
+      "combina": [
+        "geleia",
+        "cachaca"
+      ],
+      "preparo": {
+        "frito": "Aqueça na frigideira com um pouco da própria gordura até dourar por fora.",
+        "assado": "Também pode ser aquecida no forno, em refratário."
+      },
+      "conservacao": "A ficha indica produto refrigerado. Use sempre colher limpa e seca e mantenha a carne coberta pela gordura.",
+      "receitas": [
+        "carne_na_lata_com_mandioca"
+      ],
+      "contem": [
+        "carne_suina"
+      ]
+    },
+    {
+      "id": "picanha_suina",
+      "nome": "Picanha suína defumada",
+      "casa": [
+        [
+          "picanha",
+          "suina"
+        ]
+      ],
+      "sobre": "Corte suíno defumado, de sabor marcado de fumaça. Fica melhor dourado na frigideira, na grelha ou no forno antes de servir.",
+      "bebidas": [
+        "cerveja pilsen ou IPA leve",
+        "vinho tinto de corpo médio",
+        "cachaça branca em dose pequena"
+      ],
+      "alimentos": [
+        "cebola e pimentão",
+        "mandioca ou batata",
+        "vinagrete",
+        "geleia de pimenta com abacaxi"
+      ],
+      "combina": [
+        "geleia",
+        "provolone",
+        "cachaca"
+      ],
+      "preparo": {
+        "grelhado": "Fatias de 1 cm na grelha ou chapa quente, até dourar bem dos dois lados.",
+        "frito": "Em tiras, na frigideira com cebola.",
+        "assado": "A peça inteira no forno a 200 °C, pincelada com geleia de pimenta nos minutos finais."
+      },
+      "conservacao": "Mantenha refrigerada e siga a validade do rótulo.",
+      "receitas": [
+        "picanha_suina_acebolada"
+      ],
+      "contem": [
+        "carne_suina"
+      ]
+    },
+    {
+      "id": "salame",
+      "nome": "Salaminho defumado",
+      "casa": [
+        [
+          "salaminho"
+        ],
+        [
+          "salame"
+        ]
+      ],
+      "sobre": "Embutido curado e defumado, para fatiar fino.",
+      "bebidas": [
+        "cerveja pilsen",
+        "vinho tinto leve e frutado"
+      ],
+      "alimentos": [
+        "provolone",
+        "azeitonas",
+        "pão italiano",
+        "limão espremido na hora"
+      ],
+      "combina": [
+        "provolone",
+        "kit",
+        "geleia"
+      ],
+      "preparo": {
+        "cru": "Fatie fino e sirva em temperatura ambiente, com limão."
+      },
+      "conservacao": "Mantenha refrigerado. Depois de aberto, embrulhe bem a ponta cortada.",
+      "receitas": [
+        "tabua_mineira"
+      ],
+      "contem": [
+        "carne_suina"
+      ]
+    },
+    {
+      "id": "minas_artesanal_organico",
+      "nome": "Queijo artesanal orgânico",
+      "casa": [
+        [
+          "queijo",
+          "organico"
+        ]
+      ],
+      "sobre": "Queijo artesanal de leite de vaca anunciado como orgânico pelo produtor, vendido em peça inteira ou meia peça. Tem massa firme e sabor que fica mais intenso com o tempo de cura.",
+      "bebidas": [
+        "café coado",
+        "vinho tinto leve ou de corpo médio",
+        "cerveja pilsen",
+        "cachaça envelhecida em dose pequena"
+      ],
+      "alimentos": [
+        "goiabada cascão",
+        "mel",
+        "doce de leite",
+        "pães e torradas"
+      ],
+      "combina": [
+        "goiabada",
+        "mel",
+        "doce_de_leite",
+        "cachaca"
+      ],
+      "preparo": {
+        "cru": "Em fatias ou lascas, em temperatura ambiente.",
+        "grelhado": "Fatias de 1 cm na frigideira antiaderente, até formar casquinha dourada.",
+        "assado": "Ralado, funciona bem no pão de queijo.",
+        "derrete": "Fica macio e dourado, sem puxar como a muçarela."
+      },
+      "conservacao": "Siga o rótulo. Em geral fica refrigerado, embrulhado em papel-manteiga, e deve sair da geladeira uns 30 minutos antes de servir.",
+      "receitas": [
+        "pao_de_queijo",
+        "romeu_e_julieta",
+        "tabua_mineira"
+      ],
+      "contem": [
+        "lactose"
+      ]
+    },
+    {
+      "id": "canastra_palito",
+      "nome": "Palito de queijo Canastra",
+      "casa": [
+        [
+          "palito",
+          "canastra"
+        ]
+      ],
+      "sobre": "Queijo Canastra cortado em palitos, prático para petiscar e para a chapa.",
+      "bebidas": [
+        "cerveja pilsen",
+        "cachaça branca em dose pequena",
+        "café coado"
+      ],
+      "alimentos": [
+        "goiabada",
+        "geleia de pimenta",
+        "mel"
+      ],
+      "combina": [
+        "goiabada",
+        "geleia",
+        "mel"
+      ],
+      "preparo": {
+        "cru": "Como petisco, em temperatura ambiente.",
+        "grelhado": "Na frigideira antiaderente bem quente, até dourar dos lados.",
+        "frito": "Pode ser empanado e frito, como palito de queijo."
+      },
+      "conservacao": "Mantenha refrigerado e embalado.",
+      "receitas": [
+        "romeu_e_julieta",
+        "tabua_mineira"
+      ],
+      "contem": [
+        "lactose"
+      ]
+    },
+    {
+      "id": "canastra_curado",
+      "nome": "Queijo Canastra curado",
+      "casa": [
+        [
+          "canastra",
+          "curado"
+        ],
+        [
+          "curado"
+        ]
+      ],
+      "sobre": "O Canastra é um Queijo Minas Artesanal feito com leite cru de vaca na região da Serra da Canastra. Curado, tem casca amarelada, massa firme e sabor mais intenso, levemente picante. O modo de fazer é reconhecido como patrimônio cultural imaterial do Brasil.",
+      "bebidas": [
+        "cachaça envelhecida em dose pequena",
+        "vinho tinto de corpo médio, como Syrah ou Malbec",
+        "cerveja pilsen ou lager",
+        "café coado"
+      ],
+      "alimentos": [
+        "goiabada cascão",
+        "doce de leite",
+        "mel",
+        "geleia de pimenta"
+      ],
+      "combina": [
+        "goiabada",
+        "doce_de_leite",
+        "mel",
+        "cachaca",
+        "geleia"
+      ],
+      "preparo": {
+        "cru": "É como mais se aprecia: em lascas, em temperatura ambiente.",
+        "grelhado": "Fatias de 1 cm na frigideira antiaderente formam uma casquinha dourada. Fogo médio, 1 a 2 minutos por lado.",
+        "assado": "Ralado, é o queijo do pão de queijo mineiro.",
+        "frito": "Não é o melhor para fritura por imersão. Prefira a chapa ou use ralado em receitas.",
+        "derrete": "Derrete menos que a muçarela: fica macio e dourado, sem puxar."
+      },
+      "conservacao": "Siga o rótulo. Em geral fica na parte menos fria da geladeira, embrulhado em papel-manteiga ou pano, nunca em plástico apertado. Tire uns 30 minutos antes de servir.",
+      "receitas": [
+        "pao_de_queijo",
+        "romeu_e_julieta",
+        "tabua_mineira"
+      ],
+      "contem": [
+        "lactose"
+      ]
+    },
+    {
+      "id": "canastra_meia_cura",
+      "nome": "Queijo Canastra meia cura",
+      "casa": [
+        [
+          "meia cura"
+        ],
+        [
+          "canastra"
+        ]
+      ],
+      "sobre": "O Canastra é um Queijo Minas Artesanal feito com leite cru de vaca na região da Serra da Canastra. Na meia cura ele é mais macio e suave que o curado, com leve acidez.",
+      "bebidas": [
+        "café coado",
+        "cerveja pilsen",
+        "vinho branco seco ou tinto leve",
+        "cachaça branca em dose pequena"
+      ],
+      "alimentos": [
+        "goiabada cascão",
+        "doce de leite",
+        "pão de sal",
+        "mel"
+      ],
+      "combina": [
+        "goiabada",
+        "doce_de_leite",
+        "mel",
+        "cachaca"
+      ],
+      "preparo": {
+        "cru": "Em fatias, no café ou na tábua.",
+        "grelhado": "Doura bem na frigideira antiaderente e fica macio por dentro.",
+        "assado": "Ralado, deixa o pão de queijo mais macio que o curado.",
+        "derrete": "Derrete melhor que o curado; bom em sanduíche quente e tapioca."
+      },
+      "conservacao": "Siga o rótulo. Em geral fica refrigerado, embrulhado em papel-manteiga, e deve sair da geladeira uns 30 minutos antes de servir.",
+      "receitas": [
+        "pao_de_queijo",
+        "queijo_quente_na_chapa",
+        "romeu_e_julieta"
+      ],
+      "contem": [
+        "lactose"
+      ]
+    }
+  ],
+  "receitas": [
+    {
+      "id": "pao_de_queijo",
+      "titulo": "Pão de queijo mineiro",
+      "tempo": "50 minutos",
+      "rendimento": "cerca de 30 unidades",
+      "ingredientes": [
+        "500 g de polvilho azedo (ou metade azedo, metade doce)",
+        "250 ml de leite",
+        "120 ml de óleo",
+        "1 colher (chá) de sal",
+        "3 ovos",
+        "300 g de queijo Canastra curado ou meia cura ralado"
+      ],
+      "passos": [
+        "Ferva o leite com o óleo e o sal e despeje sobre o polvilho, mexendo até formar uma farofa úmida. Deixe amornar.",
+        "Junte os ovos, um de cada vez, amassando até a massa ficar lisa.",
+        "Misture o queijo ralado. A massa deve soltar das mãos; se ficar seca, acrescente um pouco de leite.",
+        "Modele bolinhas e asse em forno preaquecido a 180 °C por 25 a 30 minutos, até dourar."
+      ],
+      "dica": "O queijo curado dá sabor mais forte; a meia cura deixa o miolo mais macio. As bolinhas cruas podem ser congeladas e assadas direto do congelador."
+    },
+    {
+      "id": "romeu_e_julieta",
+      "titulo": "Romeu e Julieta na chapa",
+      "tempo": "10 minutos",
+      "rendimento": "4 porções",
+      "ingredientes": [
+        "200 g de queijo Canastra meia cura (ou Minas padrão) em fatias de 1 cm",
+        "150 g de goiabada cascão em fatias"
+      ],
+      "passos": [
+        "Aqueça uma frigideira antiaderente em fogo médio, sem gordura.",
+        "Doure as fatias de queijo por 1 a 2 minutos de cada lado.",
+        "Sirva o queijo quente com a goiabada por cima."
+      ],
+      "dica": "Para a versão fria, basta fatiar os dois e servir juntos."
+    },
+    {
+      "id": "provolone_na_chapa",
+      "titulo": "Provolone na chapa com geleia de pimenta",
+      "tempo": "10 minutos",
+      "rendimento": "4 porções de petisco",
+      "ingredientes": [
+        "300 g de provolone em fatias de 2 cm",
+        "orégano",
+        "1 fio de azeite",
+        "geleia de pimenta para servir"
+      ],
+      "passos": [
+        "Aqueça bem a chapa, a grelha ou uma frigideira antiaderente.",
+        "Coloque as fatias e deixe dourar por 2 a 3 minutos. Vire uma vez só e doure o outro lado.",
+        "Finalize com orégano e azeite e sirva na hora, com a geleia ao lado."
+      ],
+      "dica": "O queijo precisa estar gelado e a chapa bem quente, para criar casca antes de derreter."
+    },
+    {
+      "id": "provolone_a_milanesa",
+      "titulo": "Provolone à milanesa",
+      "tempo": "30 minutos",
+      "rendimento": "4 porções de petisco",
+      "ingredientes": [
+        "300 g de provolone em cubos de 2 cm",
+        "farinha de trigo",
+        "2 ovos batidos",
+        "farinha de rosca",
+        "óleo para fritar"
+      ],
+      "passos": [
+        "Passe os cubos na farinha de trigo, no ovo e na farinha de rosca. Repita ovo e farinha de rosca para reforçar a casca.",
+        "Leve à geladeira por 15 minutos.",
+        "Frite aos poucos em óleo quente (cerca de 180 °C) até dourar, por 1 a 2 minutos.",
+        "Escorra em papel-toalha e sirva com geleia de pimenta."
+      ],
+      "dica": "Fritar poucos cubos por vez mantém o óleo quente e evita que o queijo vaze."
+    },
+    {
+      "id": "tabua_mineira",
+      "titulo": "Tábua mineira de queijos",
+      "tempo": "15 minutos",
+      "rendimento": "4 a 6 pessoas",
+      "ingredientes": [
+        "1 queijo suave (Canastra meia cura ou muçarela nozinho)",
+        "1 queijo intenso (Canastra curado ou parmesão)",
+        "1 queijo defumado ou recheado (provolone)",
+        "goiabada cascão ou doce de leite",
+        "geleia de pimenta ou mel",
+        "salaminho fatiado, castanhas e pães"
+      ],
+      "passos": [
+        "Tire os queijos da geladeira 30 minutos antes.",
+        "Corte cada queijo de um jeito (lascas, cubos, fatias) e disponha do mais suave para o mais intenso.",
+        "Coloque os doces e a geleia em potinhos e complete os espaços com pães, castanhas e o salaminho."
+      ],
+      "dica": "Calcule de 100 a 150 g de queijo por pessoa quando a tábua for a entrada."
+    },
+    {
+      "id": "tabua_doce",
+      "titulo": "Tábua doce para o café",
+      "tempo": "10 minutos",
+      "rendimento": "4 pessoas",
+      "ingredientes": [
+        "queijo trufado doce ou Romeu e Julieta em fatias",
+        "doce de leite em pedaços",
+        "biscoitos de nata",
+        "frutas frescas",
+        "café coado na hora"
+      ],
+      "passos": [
+        "Fatie o queijo e deixe chegar à temperatura ambiente.",
+        "Monte a tábua alternando queijo, doces, biscoitos e frutas.",
+        "Sirva com café sem açúcar, que equilibra o doce."
+      ],
+      "dica": "Frutas ácidas, como morango e abacaxi, cortam o doce e deixam a tábua mais leve."
+    },
+    {
+      "id": "trufado_ao_forno",
+      "titulo": "Queijo trufado ao forno",
+      "tempo": "15 minutos",
+      "rendimento": "4 porções de petisco",
+      "ingredientes": [
+        "1 peça de queijo trufado com requeijão",
+        "orégano ou ervas secas",
+        "torradas ou pão italiano"
+      ],
+      "passos": [
+        "Preaqueça o forno a 180 °C.",
+        "Coloque a peça em um refratário pequeno e leve ao forno por 8 a 10 minutos, até o recheio amolecer.",
+        "Polvilhe as ervas e sirva no próprio refratário, com as torradas."
+      ],
+      "dica": "Sirva logo: ao esfriar, o queijo volta a firmar."
+    },
+    {
+      "id": "crocante_de_parmesao",
+      "titulo": "Crocante de parmesão",
+      "tempo": "15 minutos",
+      "rendimento": "cerca de 12 unidades",
+      "ingredientes": [
+        "150 g de parmesão ralado grosso"
+      ],
+      "passos": [
+        "Preaqueça o forno a 180 °C e forre uma assadeira com papel-manteiga.",
+        "Faça montinhos de 1 colher (sopa) de queijo, bem espaçados, e achate de leve.",
+        "Asse por 6 a 8 minutos, até dourar nas bordas.",
+        "Espere esfriar para soltar: é quando fica crocante."
+      ],
+      "dica": "Use em saladas, sopas e risotos, ou sirva como petisco."
+    },
+    {
+      "id": "nozinho_marinado",
+      "titulo": "Muçarela nozinho marinada",
+      "tempo": "10 minutos, mais 2 horas de descanso",
+      "rendimento": "6 porções de petisco",
+      "ingredientes": [
+        "400 g de muçarela nozinho",
+        "150 ml de azeite",
+        "2 dentes de alho em lâminas",
+        "1 colher (chá) de orégano",
+        "pimenta calabresa a gosto",
+        "folhas de manjericão"
+      ],
+      "passos": [
+        "Misture o azeite com o alho, o orégano e a pimenta.",
+        "Junte os nozinhos e o manjericão e mexa para envolver.",
+        "Deixe descansar na geladeira por pelo menos 2 horas e sirva em temperatura ambiente."
+      ],
+      "dica": "O azeite que sobra tempera saladas e massas."
+    },
+    {
+      "id": "caprese_mineira",
+      "titulo": "Salada caprese com muçarela artesanal",
+      "tempo": "10 minutos",
+      "rendimento": "2 porções",
+      "ingredientes": [
+        "200 g de muçarela (nozinho ou trança fatiada)",
+        "2 tomates maduros em rodelas",
+        "folhas de manjericão",
+        "azeite, sal e pimenta-do-reino"
+      ],
+      "passos": [
+        "Alterne o tomate e a muçarela em um prato.",
+        "Espalhe o manjericão, regue com azeite e tempere com sal e pimenta.",
+        "Sirva em seguida."
+      ],
+      "dica": "Com a muçarela de tomate seco, reduza o sal."
+    },
+    {
+      "id": "queijo_quente_na_chapa",
+      "titulo": "Queijo quente na chapa",
+      "tempo": "10 minutos",
+      "rendimento": "1 sanduíche",
+      "ingredientes": [
+        "1 pão de sal ou 2 fatias de pão de forma",
+        "80 g de queijo meia cura ou Minas padrão fatiado",
+        "1 colher (chá) de manteiga"
+      ],
+      "passos": [
+        "Recheie o pão com o queijo e passe manteiga por fora.",
+        "Leve à frigideira em fogo baixo, apertando com uma espátula, por 2 a 3 minutos de cada lado, até dourar e o queijo derreter."
+      ],
+      "dica": "Uma colher de geleia de pimenta ou de goiabada dentro do sanduíche dá um toque agridoce."
+    },
+    {
+      "id": "requeijao_grelhado_com_mel",
+      "titulo": "Requeijão de raspa grelhado com mel",
+      "tempo": "10 minutos",
+      "rendimento": "4 porções",
+      "ingredientes": [
+        "300 g de requeijão de raspa em fatias de 1,5 cm",
+        "mel silvestre",
+        "pão ou broa para acompanhar"
+      ],
+      "passos": [
+        "Aqueça uma frigideira antiaderente em fogo médio.",
+        "Doure as fatias por 1 a 2 minutos de cada lado.",
+        "Sirva quente, com um fio de mel."
+      ],
+      "dica": "Vai bem no café da manhã ou como sobremesa rápida."
+    },
+    {
+      "id": "calda_de_goiabada",
+      "titulo": "Calda de goiabada",
+      "tempo": "15 minutos",
+      "rendimento": "cerca de 300 ml",
+      "ingredientes": [
+        "250 g de goiabada cascão em cubos",
+        "150 ml de água"
+      ],
+      "passos": [
+        "Leve a goiabada e a água ao fogo baixo, mexendo sempre.",
+        "Cozinhe por 8 a 10 minutos, até derreter e formar uma calda lisa. Se quiser mais rala, junte um pouco de água.",
+        "Use morna ou fria."
+      ],
+      "dica": "Sirva sobre queijo, sorvete de creme, panqueca ou cheesecake."
+    },
+    {
+      "id": "molho_de_mel_e_mostarda",
+      "titulo": "Molho de mel e mostarda",
+      "tempo": "5 minutos",
+      "rendimento": "cerca de 100 ml",
+      "ingredientes": [
+        "2 colheres (sopa) de mel silvestre",
+        "2 colheres (sopa) de mostarda",
+        "1 colher (sopa) de suco de limão",
+        "3 colheres (sopa) de azeite",
+        "sal a gosto"
+      ],
+      "passos": [
+        "Misture o mel, a mostarda e o limão.",
+        "Junte o azeite aos poucos, batendo com um garfo até engrossar.",
+        "Acerte o sal."
+      ],
+      "dica": "Serve para saladas, frango grelhado e para mergulhar cubos de queijo."
+    },
+    {
+      "id": "canape_de_geleia",
+      "titulo": "Canapé de queijo com geleia de pimenta",
+      "tempo": "10 minutos",
+      "rendimento": "cerca de 20 unidades",
+      "ingredientes": [
+        "20 torradas pequenas",
+        "200 g de queijo cremoso, requeijão ou muçarela nozinho",
+        "geleia de pimenta"
+      ],
+      "passos": [
+        "Distribua o queijo sobre as torradas.",
+        "Coloque meia colher (chá) de geleia em cada uma.",
+        "Sirva em seguida, para a torrada não amolecer."
+      ],
+      "dica": "A geleia extra forte pede menos quantidade; a de pequi e a de abacaxi defumado são mais suaves."
+    },
+    {
+      "id": "salada_com_chips",
+      "titulo": "Salada verde com chips de provolone",
+      "tempo": "10 minutos",
+      "rendimento": "2 porções",
+      "ingredientes": [
+        "folhas verdes variadas",
+        "tomate-cereja",
+        "azeite, limão e sal",
+        "1 punhado de chips de provolone"
+      ],
+      "passos": [
+        "Tempere as folhas e o tomate com azeite, limão e sal.",
+        "Quebre os chips por cima só na hora de servir."
+      ],
+      "dica": "Os chips temperados (alho, chimichurri, pimenta) já dão sabor: use menos sal."
+    },
+    {
+      "id": "carne_na_lata_com_mandioca",
+      "titulo": "Carne na lata com mandioca",
+      "tempo": "30 minutos",
+      "rendimento": "4 porções",
+      "ingredientes": [
+        "500 g de carne na lata",
+        "500 g de mandioca descascada",
+        "1 cebola em rodelas",
+        "cheiro-verde",
+        "sal"
+      ],
+      "passos": [
+        "Cozinhe a mandioca em água com sal até ficar macia e escorra.",
+        "Aqueça a carne em uma frigideira com 1 colher da própria gordura, até dourar.",
+        "Junte a cebola e refogue por 2 minutos.",
+        "Sirva a carne sobre a mandioca, com cheiro-verde."
+      ],
+      "dica": "A gordura que sobra na lata tempera arroz, feijão e couve."
+    },
+    {
+      "id": "picanha_suina_acebolada",
+      "titulo": "Picanha suína defumada acebolada",
+      "tempo": "20 minutos",
+      "rendimento": "3 a 4 porções",
+      "ingredientes": [
+        "1 peça de picanha suína defumada em fatias de 1 cm",
+        "2 cebolas em rodelas",
+        "1 fio de óleo",
+        "geleia de pimenta para servir"
+      ],
+      "passos": [
+        "Aqueça uma frigideira grande com o óleo.",
+        "Doure bem as fatias dos dois lados e reserve.",
+        "Na mesma frigideira, refogue a cebola até amolecer e volte a carne por 1 minuto.",
+        "Sirva com geleia de pimenta, arroz ou mandioca."
+      ],
+      "dica": "Prove antes de salgar: o defumado já é temperado."
+    },
+    {
+      "id": "caipirinha",
+      "titulo": "Caipirinha clássica",
+      "tempo": "5 minutos",
+      "rendimento": "1 copo",
+      "alcool": true,
+      "ingredientes": [
+        "1 limão-taiti",
+        "2 colheres (chá) de açúcar",
+        "50 ml de cachaça prata",
+        "gelo"
+      ],
+      "passos": [
+        "Corte o limão em quatro, retire o miolo branco e coloque no copo com o açúcar.",
+        "Amasse de leve, só para soltar o suco.",
+        "Complete com gelo e a cachaça e misture."
+      ],
+      "dica": "A cachaça prata é a indicada para drinques; a ouro e as envelhecidas rendem mais puras."
+    }
+  ],
+  "ocasioes": [
+    {
+      "id": "churrasco",
+      "nome": "churrasco",
+      "chaves": [
+        "churrasco",
+        "churrasqueira",
+        "brasa",
+        "grelha"
+      ],
+      "sugestoes": [
+        [
+          "provolone",
+          "vai direto para a grelha"
+        ],
+        [
+          "provolone_recheado",
+          "já vem temperado pelo defumado"
+        ],
+        [
+          "picanha_suina",
+          "doura rápido na brasa"
+        ],
+        [
+          "geleia",
+          "acompanha o queijo e a carne"
+        ],
+        [
+          "cachaca",
+          "para a caipirinha"
+        ]
+      ]
+    },
+    {
+      "id": "presente",
+      "nome": "presentear",
+      "chaves": [
+        "presente",
+        "presentear",
+        "lembranca",
+        "mimo",
+        "cesta"
+      ],
+      "sugestoes": [
+        [
+          "kit",
+          "vários sabores em uma embalagem só"
+        ],
+        [
+          "goiabada",
+          "doce mineiro que viaja bem"
+        ],
+        [
+          "biscoito",
+          "pote pronto para entregar"
+        ],
+        [
+          "cachaca",
+          "garrafa da região da Canastra"
+        ],
+        [
+          "mel",
+          "dura bastante e agrada a todos"
+        ]
+      ]
+    },
+    {
+      "id": "cafe",
+      "nome": "café da tarde",
+      "chaves": [
+        "cafe da tarde",
+        "cafe da manha",
+        "lanche",
+        "cafezinho",
+        "cafe"
+      ],
+      "sugestoes": [
+        [
+          "canastra_meia_cura",
+          "suave, bom com pão e com doce"
+        ],
+        [
+          "biscoito",
+          "pronto para servir"
+        ],
+        [
+          "doce_de_leite",
+          "par clássico do queijo"
+        ],
+        [
+          "requeijao_raspa",
+          "fica ótimo dourado na frigideira"
+        ],
+        [
+          "goiabada",
+          "para o Romeu e Julieta"
+        ]
+      ]
+    },
+    {
+      "id": "amigos",
+      "nome": "receber amigos",
+      "chaves": [
+        "amigos",
+        "visita",
+        "petisco",
+        "aperitivo",
+        "tabua",
+        "happy hour",
+        "festa",
+        "reuniao"
+      ],
+      "sugestoes": [
+        [
+          "kit",
+          "resolve a tábua de uma vez"
+        ],
+        [
+          "mucarela",
+          "petisco suave que agrada a todos"
+        ],
+        [
+          "salame",
+          "completa a tábua"
+        ],
+        [
+          "geleia",
+          "contraste agridoce para os queijos"
+        ],
+        [
+          "parmesao",
+          "o sabor mais intenso da tábua"
+        ]
+      ]
+    },
+    {
+      "id": "sobremesa",
+      "nome": "sobremesa",
+      "chaves": [
+        "sobremesa",
+        "doce para",
+        "algo doce"
+      ],
+      "sugestoes": [
+        [
+          "trufado_doce",
+          "queijo e doce na mesma fatia"
+        ],
+        [
+          "romeu_julieta",
+          "o clássico mineiro pronto"
+        ],
+        [
+          "goiabada",
+          "para servir com queijo"
+        ],
+        [
+          "doce_de_leite",
+          "em pedaços, com café"
+        ]
+      ]
+    }
+  ],
+  "loja": {
+    "frete": "O frete não é calculado na hora. Você envia o pedido, a equipe calcula o frete para o seu endereço e publica a cotação no próprio pedido. Você só paga depois de aceitar o valor.",
+    "pagamento": "O pagamento é feito depois que você aceita a cotação, por Pix ou cartão, em um link seguro da InfinitePay que aparece no pedido.",
+    "pedido": "Para acompanhar um pedido, abra Meus pedidos. Dúvidas sobre um pedido específico vão pela conversa do próprio pedido, onde a equipe responde.",
+    "troca": "Trocas e devoluções são tratadas pela equipe, caso a caso. Escreva na conversa do pedido contando o que aconteceu."
+  }
+}

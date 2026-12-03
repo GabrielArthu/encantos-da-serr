@@ -6,6 +6,7 @@ Grafo LangGraph: guardrail de entrada -> router -> consultas SQL -> recuperaçã
   ("registre", "apague") recebem os dados com o aviso de que o assistente só consulta.
 - Cada intenção exige uma permissão do perfil (repassada pela API do ERP); o que o perfil não pode ver é omitido e avisado.
 - As consultas SQL são modelos fixos e parametrizados, em transação READ ONLY com timeout; o LLM nunca escreve SQL.
+- Perguntas de cozinha (receita, preparo, combinação) vão para a base curada de produtos (produtos.py), a mesma do assistente da loja.
 - Sem GEMINI_API_KEY o serviço funciona em modo local: busca textual (tsvector) e respostas
   montadas a partir dos dados. Com a chave, usa embeddings (pgvector) e o Gemini para redigir,
   e o guardrail descarta respostas com valores que não aparecem no contexto.
@@ -29,6 +30,8 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import StreamingResponse
 from langgraph.graph import END, StateGraph
 from pydantic import BaseModel, Field
+
+import produtos as dicas
 
 log = logging.getLogger("rag")
 logging.basicConfig(level=logging.INFO, format="[rag] %(message)s")
@@ -470,6 +473,23 @@ def q_credito_cliente(cur, ctx):
     return [r], [f"{r['nome']}: limite {brl(r['limite_credito_centavos'])}, em aberto {brl(r['aberto'])}, crédito disponível {brl(r['limite_credito_centavos'] - r['aberto'])}."]
 
 
+def carregar_catalogo(cur) -> List[Dict[str, Any]]:
+    """Produtos ativos como a loja os mostra: preço de varejo e disponibilidade, sem saldo, custo nem fornecedor."""
+    cur.execute("""
+        SELECT p.id, p.nome, p.slug, p.unidade, p.apresentacao, p.preco_varejo_centavos AS preco_centavos, p.refrigerado, c.slug AS categoria_slug,
+          COALESCE((to_jsonb(p)->>'maior_idade')::boolean, FALSE) AS maior_idade,
+          COALESCE((SELECT SUM(CASE WHEN l.dias_para_vencer IS NULL OR l.dias_para_vencer > 7 THEN GREATEST(l.disponivel_milesimos, 0) ELSE 0 END)
+                    FROM vw_lotes_disponibilidade l WHERE l.produto_id = p.id), 0) > 0 AS disponivel
+        FROM produtos p JOIN categorias c ON c.id = p.categoria_id WHERE p.ativo ORDER BY p.id""")
+    return [dict(r) for r in cur.fetchall()]
+
+
+def q_dicas_produto(cur, ctx):
+    r = dicas.responder(ctx["question"], carregar_catalogo(cur))
+    linhas = [{"tipo": "dica_produto", "intencao": r["intencao"], "produto": (r["produto"] or {}).get("nome"), "relacionados": [p["nome"] for p in r["produtos_relacionados"]]}]
+    return linhas, [r["answer"]]
+
+
 # (intenção, palavras-chave já sem acento, função, permissão exigida, rótulo para o aviso de acesso)
 INTENCOES = [
     ("vencidas", ["vencid", "atras", "inadimpl", "devendo", "cobrar", "cobranca"], q_vencidas, "financeiro:ver", "contas a receber"),
@@ -486,6 +506,7 @@ INTENCOES = [
     ("validade", ["validade", "vencer", "vence", "fefo", "lote"], q_validade, "estoque:ver", "estoque"),
     ("reposicao", ["repor", "reposicao", "minimo", "comprar", "falta"], q_reposicao, "estoque:ver", "estoque"),
     ("preco", ["preco", "custa", "quanto sai", "valor do ", "valor da "], q_preco, "catalogo:ver", "catálogo"),
+    ("dicas_produto", [], q_dicas_produto, "catalogo:ver", "catálogo"),
 ]
 FUNCOES = {nome: fn for nome, _, fn, _, _ in INTENCOES}
 PERMISSAO = {nome: (perm, rotulo) for nome, _, _, perm, rotulo in INTENCOES}
@@ -493,6 +514,9 @@ POLITICA = ["politica", "regra", "como funciona", "posso", "pode", "permitido", 
 # Termos do negócio: sem um deles (ou de POLITICA), a busca de documentos não roda, para não devolver política aleatória.
 DOMINIO = ["fiado", "credito", "fefo", "lote", "estoque", "validade", "pagamento", "pagar", "cartao", "boleto", "dinheiro", "parcela", "entrega",
            "frete", "b2b", "tabela", "cesta", "kit", "personaliz", "separacao", "expedicao", "produtor", "fornecedor", "pesagem", "balanca", "devolu"]
+# Termos que mantêm a pergunta no assunto do ERP mesmo quando ela começa com "como fazer" ou cita um produto.
+NEGOCIO = ["cancel", "estorn", "orcamento", "pedido", "pagamento", "pagar", "fiado", "credito", "lote", "estoque", "entrega", "frete", "cliente", "conta",
+           "fatura", "registr", "cadastr", "separa", "expedi", "devolu", "boleto", "pix"]
 FINANCEIRO_PALAVRAS = ["conta", "fatura", "receber", "boleto", "cliente", "deve", "pagamento"]
 
 
@@ -530,8 +554,8 @@ RESPOSTAS_BLOQUEIO = {
 AVISO_ACAO = ("O assistente só consulta: não registra, altera, cancela nem apaga nada. Use os botões abaixo ou a tela correspondente, "
               "onde a ação passa pelas regras e fica na auditoria.")
 FORA_ESCOPO = ("Não encontrei dados nem políticas para essa pergunta. Posso responder sobre contas a receber, contas vencidas, recebimentos, "
-               "faturamento, crédito de clientes, pedidos por etapa, estoque e preço de produtos, validade de lotes, reposição e as regras do "
-               "empório (fiado, FEFO, cancelamento, orçamento, recompra).")
+               "faturamento, crédito de clientes, pedidos por etapa, estoque e preço de produtos, validade de lotes, reposição, as regras do "
+               "empório (fiado, FEFO, cancelamento, orçamento, recompra) e também receitas, preparo e combinações com os produtos do catálogo.")
 
 
 def entrada_node(state: "AgentState"):
@@ -637,6 +661,16 @@ def router_node(state: AgentState):
         intents.remove("pedidos_status")
     if "preco" in intents and not produtos and len(intents) > 1:
         intents.remove("preco")
+    # "Receita" tem dois sentidos: a do mês é faturamento; a de pão de queijo é cozinha e vai para a base de produtos.
+    # "Como fazer um orçamento?" continua sendo política: sem a palavra "receita", só é cozinha se citar um produto e nenhum termo do negócio.
+    q_atual = re.sub(r"\s+", " ", fold(state["question"])).strip()
+    culinaria = dicas.intencao_culinaria(q_atual)
+    assunto = bool(dicas.familias_na_pergunta(q_atual) or produtos)
+    negocio = any(k in q_atual for k in NEGOCIO)
+    if culinaria == "receita" and (re.search(r"\breceitas?\b", q_atual) or (assunto and not negocio)):
+        intents = ["dicas_produto"]
+    elif culinaria in ("preparo", "harmonizacao") and not intents and assunto and not negocio:
+        intents = ["dicas_produto"]
     if produtos and not intents:
         intents = ["preco", "estoque"]
     if cliente and not intents:
@@ -647,7 +681,7 @@ def router_node(state: AgentState):
     negadas = [i for i in intents if i not in permitidas]
     politica = any(k in q for k in POLITICA)
     dominio = any(k in q for k in DOMINIO)
-    needs_docs = politica or (not intents and dominio)
+    needs_docs = (politica or (not intents and dominio)) and intents != ["dicas_produto"]
     return {"intents": permitidas[:3], "negadas": negadas, "needs_docs": needs_docs, "cliente": cliente, "produtos": produtos,
             "lote": lote, "pedido": pedido, "dias_min": dias_min, "periodo": extrair_periodo(q), "nodes_executed": _visitou(state, "router")}
 
@@ -738,7 +772,9 @@ Políticas do empório:
 {contexto_docs}
 
 <pergunta>{pergunta}</pergunta>"""
-    gerada = gemini_generate(prompt) if (state.get("sql_context") or state.get("retrieved_docs")) else None
+    # Receitas e dicas saem da base curada como estão: o modelo não reescreve ingredientes nem tempos.
+    usar_modelo = (state.get("sql_context") or state.get("retrieved_docs")) and state.get("intents") != ["dicas_produto"]
+    gerada = gemini_generate(prompt) if usar_modelo else None
     if gerada:
         return {"answer": gerada, "llm_used": True, "nodes_executed": _visitou(state, "answer_generator")}
     return {"answer": resposta_local(state), "llm_used": False, "nodes_executed": _visitou(state, "answer_generator")}
@@ -873,13 +909,20 @@ def achado_atraso(cur, ref: date) -> Dict[str, Any]:
         subiu = agora["valor"] > antes["valor"]
         titulo = "Atraso subiu em 30 dias" if subiu else "Atraso caiu em 30 dias" if agora["valor"] < antes["valor"] else "Atraso estável em 30 dias"
         sev = "critico" if subiu and agora["valor"] else "atencao" if agora["valor"] else "ok"
-        detalhe = (f"{brl(agora['valor'])} em {agora['contas']} fatura(s) vencida(s) hoje, contra {brl(antes['valor'])} em {data_br(antes_em)}"
+        detalhe = (f"{brl(agora['valor'])} em {pl(agora['contas'], 'fatura vencida', 'faturas vencidas')} hoje, contra {brl(antes['valor'])} em {data_br(antes_em)}"
                    + (f" ({variacao_txt(p)})." if p is not None else "."))
         if maiores:
-            detalhe += " Maior atraso: " + "; ".join(f"{m['numero']} de {m['nome']}, {brl(m['saldo_centavos'])} há {m['dias_atraso']} dia(s)" for m in maiores[:2]) + "."
+            detalhe += " Maior atraso: " + "; ".join(f"{m['numero']} de {m['nome']}, {brl(m['saldo_centavos'])} há {pl(m['dias_atraso'], 'dia', 'dias')}" for m in maiores[:2]) + "."
     curto = (f"{brl(agora['valor'])} vencidos hoje, contra {brl(antes['valor'])} em {data_br(antes_em)}"
              if agora["valor"] or antes["valor"] else "nenhuma fatura vencida")
-    return {"id": "atraso", "titulo": titulo, "severidade": sev, "detalhe": detalhe, "curto": curto,
+    if maiores:
+        m = maiores[0]
+        proposta = f"Cobrar primeiro o {m['numero']} ({brl(m['saldo_centavos'])}, {pl(m['dias_atraso'], 'dia', 'dias')} de atraso) e combinar uma data de pagamento."
+        if agora["valor"] > antes["valor"]:
+            proposta += " Enquanto o atraso sobe, vale segurar novas vendas a prazo para quem já tem fatura vencida."
+    else:
+        proposta = "Manter o lembrete antes do vencimento, que é o que está segurando a carteira em dia."
+    return {"id": "atraso", "titulo": titulo, "severidade": sev, "detalhe": detalhe, "curto": curto, "proposta": proposta,
             "indicador": {"rotulo": "Vencido hoje", "valor": agora["valor"], "anterior": antes["valor"], "variacao_pct": p, "formato": "moeda"},
             "links": [{"tipo": "conta", "id": m["id"], "rotulo": f"{m['numero']} · {m['nome']}"} for m in maiores],
             "pergunta": "Quem está com conta vencida?"}
@@ -895,16 +938,23 @@ def achado_semana(cur, ref: date) -> Dict[str, Any]:
     mes = cur.fetchone()["v"]
     total = sum(s["saldo_centavos"] for s in semana)
     if semana:
-        titulo = f"{len(semana)} fatura(s) vencem nos próximos 7 dias"
+        titulo = f"{pl(len(semana), 'fatura vence', 'faturas vencem')} nos próximos 7 dias"
         detalhe = (f"{brl(total)} a receber até {data_br(ref + timedelta(days=7))}: "
                    + "; ".join(f"{s['numero']} de {s['nome']}, {brl(s['saldo_centavos'])} em {data_br(s['vencimento_em'])}" for s in semana[:3])
                    + f". Previsão de entrada em 30 dias: {brl(mes)}.")
     else:
         titulo = "Nenhuma fatura vence nos próximos 7 dias"
         detalhe = f"Previsão de entrada em 30 dias: {brl(mes)}."
-    curto = (f"{brl(total)} em {len(semana)} fatura(s) até {data_br(ref + timedelta(days=7))}" if semana
+    curto = (f"{brl(total)} em {pl(len(semana), 'fatura', 'faturas')} até {data_br(ref + timedelta(days=7))}" if semana
              else "nenhuma fatura nos próximos 7 dias") + f", {brl(mes)} previstos em 30 dias"
-    return {"id": "semana", "titulo": titulo, "severidade": "atencao" if semana else "info", "detalhe": detalhe, "curto": curto,
+    if semana:
+        proposta = (f"Enviar o lembrete de vencimento agora, começando pelo {semana[0]['numero']}, que vence em {data_br(semana[0]['vencimento_em'])}. "
+                    "Lembrar antes custa menos do que cobrar depois.")
+    elif mes:
+        proposta = "Sem vencimentos na semana: bom momento para revisar os limites de crédito antes das próximas vendas a prazo."
+    else:
+        proposta = "Não há entradas previstas em 30 dias. Vale conferir se há pedidos entregues ainda sem fatura."
+    return {"id": "semana", "titulo": titulo, "severidade": "atencao" if semana else "info", "detalhe": detalhe, "curto": curto, "proposta": proposta,
             "indicador": {"rotulo": "Vence em 7 dias", "valor": total, "formato": "moeda", "extra": f"{brl(mes)} em 30 dias"},
             "links": [{"tipo": "conta", "id": s["id"], "rotulo": f"{s['numero']} · {data_br(s['vencimento_em'])}"} for s in semana[:4]],
             "pergunta": "Quanto temos a receber?"}
@@ -927,12 +977,20 @@ def achado_recebimento(cur, ref: date) -> Dict[str, Any]:
     p = pct(r["atual"], r["anterior"])
     titulo = ("Recebimentos em queda" if p is not None and p <= -20 else "Recebimentos em alta" if p is not None and p >= 20
               else "Recebimentos no mesmo ritmo" if p is not None else "Recebimentos nos últimos 30 dias")
-    detalhe = f"{brl(r['atual'])} recebidos em {r['n_atual']} pagamento(s) nos últimos 30 dias"
+    detalhe = f"{brl(r['atual'])} recebidos em {pl(r['n_atual'], 'pagamento', 'pagamentos')} nos últimos 30 dias"
     detalhe += f", contra {brl(r['anterior'])} nos 30 dias anteriores ({variacao_txt(p)})." if p is not None else "; não houve recebimentos nos 30 dias anteriores para comparar."
     if prazo["n"]:
-        detalhe += f" Prazo médio entre emissão e quitação: {prazo['dias']} dia(s), em {prazo['n']} fatura(s) quitada(s) nos últimos 90 dias."
+        detalhe += f" Prazo médio entre emissão e quitação: {pl(prazo['dias'], 'dia', 'dias')}, em {pl(prazo['n'], 'fatura quitada', 'faturas quitadas')} nos últimos 90 dias."
+    if p is not None and p <= -20:
+        proposta = "Priorizar a cobrança das faturas vencidas e conferir se as vendas do período também caíram: a queda pode ser de venda, não de cobrança."
+    elif prazo["n"] and prazo["dias"] and prazo["dias"] > 30:
+        proposta = f"O prazo médio de quitação está em {pl(prazo['dias'], 'dia', 'dias')}. Oferecer Pix na entrega para o varejo encurta esse ciclo."
+    elif p is None:
+        proposta = "Ainda não há base de comparação. Registre os recebimentos no dia em que entram para a revisão ganhar histórico."
+    else:
+        proposta = "Ritmo saudável. Manter o registro dos recebimentos no dia em que entram, para a comparação continuar confiável."
     return {"id": "recebimento", "titulo": titulo, "severidade": "atencao" if p is not None and p <= -20 else "ok" if p is not None and p >= 0 else "info",
-            "detalhe": detalhe, "curto": f"{brl(r['atual'])} recebidos em 30 dias" + (f" ({variacao_txt(p)})" if p is not None else ""),
+            "detalhe": detalhe, "proposta": proposta, "curto": f"{brl(r['atual'])} recebidos em 30 dias" + (f" ({variacao_txt(p)})" if p is not None else ""),
             "indicador": {"rotulo": "Recebido em 30 dias", "valor": r["atual"], "anterior": r["anterior"], "variacao_pct": p, "formato": "moeda"},
             "links": [], "pergunta": "Quanto recebemos nos últimos 30 dias?"}
 
@@ -950,12 +1008,131 @@ def achado_concentracao(cur, _ref: date) -> Optional[Dict[str, Any]]:
     p3 = round(sum(l["saldo"] for l in linhas[:3]) * 100 / total)
     detalhe = f"{top['nome']} concentra {p1}% do saldo em aberto ({brl(top['saldo'])} de {brl(total)})"
     detalhe += f"; os {min(3, len(linhas))} maiores somam {p3}%." if len(linhas) > 1 else "."
-    detalhe += f" São {len(linhas)} cliente(s) com saldo."
+    detalhe += f" {pl(len(linhas), 'cliente tem', 'clientes têm')} saldo em aberto."
+    proposta = (f"Não ampliar o crédito de {top['nome']} antes de receber parte do saldo e acompanhar os vencimentos dele um a um."
+                if p1 >= 50 else "Nenhum cliente pesa demais na carteira. Manter os limites atuais.")
     return {"id": "concentracao", "titulo": "Saldo concentrado em poucos clientes" if p1 >= 50 else "Saldo distribuído entre os clientes",
-            "severidade": "atencao" if p1 >= 50 else "info", "detalhe": detalhe, "curto": f"{top['nome']} concentra {p1}% do saldo em aberto",
+            "severidade": "atencao" if p1 >= 50 else "info", "detalhe": detalhe, "proposta": proposta, "curto": f"{top['nome']} concentra {p1}% do saldo em aberto",
             "indicador": {"rotulo": "Maior cliente", "valor": p1, "formato": "pct", "extra": top["nome"]},
             "links": [{"tipo": "cliente", "id": l["id"], "rotulo": f"{l['nome']} · {round(l['saldo'] * 100 / total)}%"} for l in linhas[:3]],
             "pergunta": f"Qual o limite de crédito de {top['nome']}?"}
+
+
+def tem_loja(cur) -> bool:
+    """As tabelas da loja são criadas pela API na primeira subida; sem elas, a revisão segue só com o financeiro."""
+    cur.execute("SELECT to_regclass('public.cotacoes_frete') IS NOT NULL AND to_regclass('public.cobrancas') IS NOT NULL AS ok")
+    return bool(cur.fetchone()["ok"])
+
+
+def achado_loja(cur, ref: date) -> Optional[Dict[str, Any]]:
+    """Funil da loja online nos últimos 30 dias, só com contagens e valores agregados (sem nome de cliente)."""
+    cur.execute("""
+        WITH p AS (
+          SELECT pe.id, pe.status, pe.frete_pendente, pe.cotacao_prazo_em, pe.estoque_pendente, pe.criado_em,
+            EXISTS (SELECT 1 FROM cotacoes_frete c WHERE c.pedido_id = pe.id) AS cotado,
+            EXISTS (SELECT 1 FROM cotacoes_frete c WHERE c.pedido_id = pe.id AND c.status = 'aceita') AS aceito,
+            (SELECT MAX(c.decidido_em) FROM cotacoes_frete c WHERE c.pedido_id = pe.id AND c.status = 'aceita') AS aceito_em,
+            COALESCE((SELECT SUM(s.recebido_centavos) FROM vw_contas_receber_saldos s WHERE s.pedido_id = pe.id), 0) AS recebido,
+            COALESCE((SELECT SUM(s.saldo_centavos) FROM vw_contas_receber_saldos s WHERE s.pedido_id = pe.id), 0) AS saldo,
+            EXISTS (SELECT 1 FROM vw_contas_receber_saldos s WHERE s.pedido_id = pe.id) AS faturado
+          FROM pedidos pe WHERE pe.origem = 'loja' AND pe.criado_em::date > %(d)s - 30)
+        SELECT COUNT(*)::INTEGER AS enviados,
+          COUNT(*) FILTER (WHERE cotado)::INTEGER AS cotados,
+          COUNT(*) FILTER (WHERE aceito)::INTEGER AS aceitos,
+          COUNT(*) FILTER (WHERE faturado AND saldo = 0 AND recebido > 0)::INTEGER AS pagos,
+          COALESCE(SUM(recebido), 0)::INTEGER AS recebido,
+          COUNT(*) FILTER (WHERE status IN ('novo', 'analise') AND frete_pendente AND NOT cotado)::INTEGER AS sem_cotacao,
+          COUNT(*) FILTER (WHERE status IN ('novo', 'analise') AND frete_pendente AND NOT cotado AND cotacao_prazo_em < CURRENT_TIMESTAMP)::INTEGER AS fora_do_prazo,
+          COUNT(*) FILTER (WHERE status = 'aguardando_pagamento' AND saldo > 0 AND aceito_em < CURRENT_TIMESTAMP - INTERVAL '24 hours')::INTEGER AS parados,
+          COALESCE(SUM(saldo) FILTER (WHERE status = 'aguardando_pagamento' AND saldo > 0 AND aceito_em < CURRENT_TIMESTAMP - INTERVAL '24 hours'), 0)::INTEGER AS parado_valor,
+          COUNT(*) FILTER (WHERE cotado AND NOT aceito AND status = 'cancelado')::INTEGER AS desistiram,
+          COUNT(*) FILTER (WHERE estoque_pendente AND status NOT IN ('cancelado', 'entregue'))::INTEGER AS sem_estoque
+        FROM p""", {"d": ref})
+    r = cur.fetchone()
+    if not r["enviados"]:
+        return None
+    conv = round(r["pagos"] * 100 / r["enviados"])
+    detalhe = (f"Nos últimos 30 dias a loja recebeu {pl(r['enviados'], 'pedido', 'pedidos')}: {r['cotados']} com frete cotado, {r['aceitos']} com cotação aceita "
+               f"e {pl(r['pagos'], 'pago', 'pagos')}, somando {brl(r['recebido'])} recebidos.")
+    pendencias = []
+    if r["sem_cotacao"]:
+        pendencias.append(f"{pl(r['sem_cotacao'], 'aguarda', 'aguardam')} cotação de frete" + (f", {r['fora_do_prazo']} fora do prazo" if r["fora_do_prazo"] else ""))
+    if r["parados"]:
+        pendencias.append(f"{r['parados']} com cotação aceita e sem pagamento há mais de 24 horas ({brl(r['parado_valor'])})")
+    if r["sem_estoque"]:
+        pendencias.append(f"{pl(r['sem_estoque'], 'pago', 'pagos')} esperando estoque")
+    if r["desistiram"]:
+        pendencias.append(f"{pl(r['desistiram'], 'cancelado', 'cancelados')} depois da cotação")
+    if pendencias:
+        detalhe += " Em aberto: " + "; ".join(pendencias) + "."
+    if r["fora_do_prazo"]:
+        titulo, sev = "Loja: cotações de frete fora do prazo", "critico"
+        proposta = f"Responder hoje {pl(r['fora_do_prazo'], 'cotação atrasada', 'cotações atrasadas')}: o cliente só paga depois de receber o valor do frete."
+    elif r["sem_estoque"]:
+        titulo, sev = "Loja: pedidos pagos esperando estoque", "atencao"
+        proposta = "Dar entrada no lote ou avisar o prazo pela conversa do pedido: são vendas já recebidas, com cliente esperando."
+    elif r["parados"]:
+        titulo, sev = "Loja: cotações aceitas sem pagamento", "atencao"
+        proposta = f"Enviar um lembrete pela conversa do pedido: são {brl(r['parado_valor'])} que só dependem do pagamento."
+    elif r["sem_cotacao"]:
+        titulo, sev = "Loja: pedidos aguardando cotação", "atencao"
+        proposta = f"Cotar o frete de {pl(r['sem_cotacao'], 'pedido', 'pedidos')} na Caixa de entrada, ainda dentro do prazo combinado com o cliente."
+    elif r["cotados"] >= 4 and r["desistiram"] * 100 >= r["cotados"] * 30:
+        titulo, sev = "Loja: muita desistência depois do frete", "atencao"
+        proposta = "Rever o valor do frete nas regiões mais pedidas ou oferecer retirada: quase um terço das cotações não vira venda."
+    else:
+        titulo, sev = "Loja online em dia", "ok"
+        proposta = "Sem pendências. Acompanhar a Caixa de entrada para manter as cotações dentro do prazo."
+    return {"id": "loja", "titulo": titulo, "severidade": sev, "detalhe": detalhe, "proposta": proposta,
+            "curto": f"loja com {pl(r['enviados'], 'pedido', 'pedidos')} em 30 dias e {pl(r['pagos'], 'pago', 'pagos')}" + (f", {pl(r['fora_do_prazo'], 'cotação', 'cotações')} fora do prazo" if r["fora_do_prazo"] else ""),
+            "indicador": {"rotulo": "Pedidos pagos na loja", "valor": conv, "formato": "pct", "extra": f"{r['pagos']} de {r['enviados']} em 30 dias"},
+            "links": [], "pergunta": "Quantos pedidos temos por etapa?"}
+
+
+def pl(n: int, um: str, varios: str) -> str:
+    """Quantidade com a palavra no número certo: '1 pedido', '3 pedidos'."""
+    return f"{n} {um if n == 1 else varios}"
+
+
+OCASIAO_NOME = {"dia_a_dia": "o dia a dia", "receber_amigos": "receber amigos", "presentear": "presentear", "churrasco": "churrasco", "cafe_da_tarde": "o café da tarde"}
+
+
+def achado_interesses(cur, _ref: date) -> Optional[Dict[str, Any]]:
+    """O que os clientes da loja declararam no cadastro, somado. Nenhum dado individual sai daqui."""
+    cur.execute("""
+        SELECT COUNT(*)::INTEGER AS clientes FROM clientes
+        WHERE ativo AND (jsonb_array_length(COALESCE(preferencias_loja->'ocasioes', '[]'::jsonb)) > 0
+                      OR jsonb_array_length(COALESCE(preferencias_loja->'categorias', '[]'::jsonb)) > 0)""")
+    total = cur.fetchone()["clientes"]
+    if not total:
+        return None
+    cur.execute("""
+        SELECT o AS chave, COUNT(*)::INTEGER AS n FROM clientes c, jsonb_array_elements_text(COALESCE(c.preferencias_loja->'ocasioes', '[]'::jsonb)) o
+        WHERE c.ativo GROUP BY o ORDER BY n DESC, o LIMIT 2""")
+    ocasioes = cur.fetchall()
+    cur.execute("""
+        SELECT cat.nome, COUNT(*)::INTEGER AS n FROM clientes c, jsonb_array_elements_text(COALESCE(c.preferencias_loja->'categorias', '[]'::jsonb)) s
+        JOIN categorias cat ON cat.slug = s WHERE c.ativo GROUP BY cat.nome ORDER BY n DESC, cat.nome LIMIT 2""")
+    categorias = cur.fetchall()
+    if not ocasioes and not categorias:
+        return None
+    partes = []
+    if ocasioes:
+        partes.append("ocasião mais citada: " + " e ".join(f"{OCASIAO_NOME.get(o['chave'], o['chave'])} ({o['n']})" for o in ocasioes))
+    if categorias:
+        partes.append("categoria favorita: " + " e ".join(f"{c['nome']} ({c['n']})" for c in categorias))
+    detalhe = f"{pl(total, 'cliente da loja informou', 'clientes da loja informaram')} preferências no cadastro; " + "; ".join(partes) + "."
+    if ocasioes:
+        alvo = OCASIAO_NOME.get(ocasioes[0]["chave"], ocasioes[0]["chave"])
+        proposta = f"Montar uma seleção para {alvo} na vitrine da loja" + (f", com destaque para {categorias[0]['nome']}." if categorias else ".")
+    else:
+        proposta = f"Dar destaque a {categorias[0]['nome']} na vitrine da loja e garantir estoque dos itens mais pedidos da categoria."
+    if total < 5:
+        proposta += " A amostra ainda é pequena: use como pista, não como regra."
+    return {"id": "interesses", "titulo": "O que os clientes da loja procuram", "severidade": "info", "detalhe": detalhe, "proposta": proposta,
+            "curto": f"{pl(total, 'cliente', 'clientes')} da loja com preferências declaradas",
+            "indicador": {"rotulo": "Clientes com preferências", "valor": total, "formato": "numero"},
+            "links": [], "pergunta": "Quais são os maiores clientes?"}
 
 
 SEVERIDADE_ORDEM = {"critico": 0, "atencao": 1, "info": 2, "ok": 3}
@@ -967,7 +1144,8 @@ def resumo_local(achados: List[Dict[str, Any]]) -> str:
         return "Nada exige ação agora: " + "; ".join(a["curto"] for a in achados[:2]) + "."
     outros = [a for a in achados if a not in pendentes][:1]
     texto = "Prioridades: " + "; ".join(a["curto"] for a in pendentes[:3]) + "."
-    return texto + (f" Além disso, {outros[0]['curto']}." if outros else "")
+    texto += f" Além disso, {outros[0]['curto']}." if outros else ""
+    return texto + (f" Próximo passo: {pendentes[0]['proposta']}" if pendentes[0].get("proposta") else "")
 
 
 def revisar_resumo(texto: str, fatos: str, permissoes: List[str]) -> Tuple[Optional[str], List[str]]:
@@ -989,17 +1167,20 @@ def gerar_insights(permissoes: List[str]) -> Dict[str, Any]:
         raise HTTPException(status_code=403, detail="A revisão do financeiro exige acesso ao financeiro.")
     ref = hoje()
     with cursor(readonly=True) as cur:
-        achados = [a for a in (achado_atraso(cur, ref), achado_semana(cur, ref), achado_recebimento(cur, ref), achado_concentracao(cur, ref)) if a]
+        calculos = [achado_atraso, achado_semana, achado_recebimento, achado_concentracao]
+        if tem_loja(cur):
+            calculos += [achado_loja, achado_interesses]
+        achados = [a for a in (f(cur, ref) for f in calculos) if a]
     if not pode({"permissoes": permissoes}, "clientes:ver"):
         for a in achados:
             a["links"] = [l for l in a["links"] if l["tipo"] != "cliente"]
     achados.sort(key=lambda a: SEVERIDADE_ORDEM[a["severidade"]])
-    fatos = "\n".join(f"- {a['titulo']}: {a['detalhe']}" for a in achados)
+    fatos = "\n".join(f"- {a['titulo']}: {a['detalhe']} Próximo passo: {a['proposta']}" for a in achados)
     local = resumo_local(achados)
     resumo, llm, motivos = local, False, []
     prompt = f"""Você revisa a carteira de contas a receber do Empório Encantos da Serra para o gestor financeiro.
-Escreva um resumo executivo em português do Brasil, com 2 ou 3 frases, começando pelo que exige ação.
-Regras fixas: use SOMENTE os achados abaixo; copie valores (R$ 1.234,56), percentuais, datas e números de pedido exatamente como aparecem;
+Escreva um resumo executivo em português do Brasil, com 2 ou 3 frases, começando pelo que exige ação e terminando com o próximo passo mais importante.
+Regras fixas: use SOMENTE os achados e os próximos passos abaixo; copie valores (R$ 1.234,56), percentuais, datas e números de pedido exatamente como aparecem;
 não invente causas, clientes nem valores; não sugira que algo foi feito; não use listas nem títulos.
 
 Achados de {data_br(ref)}:
@@ -1146,6 +1327,36 @@ def insights_endpoint(req: InsightsRequest, x_internal_token: Optional[str] = He
     except psycopg2.Error as exc:
         log.exception("erro de banco")
         raise HTTPException(status_code=503, detail="Banco de dados indisponível para a revisão.") from exc
+
+
+class ProdutosRequest(BaseModel):
+    question: str = Field(min_length=2, max_length=400)
+    produto_id: Optional[int] = None
+    familia: Optional[str] = Field(default=None, max_length=40)
+    evitar: List[str] = Field(default_factory=list)
+
+
+@app.post("/api/rag/produtos")
+def produtos_endpoint(req: ProdutosRequest, x_internal_token: Optional[str] = Header(default=None)):
+    """Assistente da loja: receitas, combinações, preparo, conservação e dúvidas de catálogo.
+
+    Só lê o catálogo público (preço de varejo e disponibilidade). Não consulta pedidos, clientes, financeiro nem saldo de estoque.
+    """
+    exigir_token(x_internal_token)
+    inicio = time.monotonic()
+    try:
+        with cursor(readonly=True) as cur:
+            catalogo = carregar_catalogo(cur)
+    except psycopg2.Error as exc:
+        log.exception("erro de banco")
+        raise HTTPException(status_code=503, detail="Catálogo indisponível para o assistente.") from exc
+    evitar = [e for e in req.evitar if e in ("alcool", "lactose", "carne_suina", "pimenta")]
+    r = dicas.responder(req.question.strip(), catalogo, produto_id=req.produto_id, familia_id=req.familia, evitar=evitar,
+                        gerar=gemini_generate if GEMINI_API_KEY else None)
+    if r["guardrail"]["status"] != "ok":
+        log.info("produtos: %s (%s)", r["guardrail"]["status"], ", ".join(r["guardrail"]["motivos"]))
+    r["latency_ms"] = int((time.monotonic() - inicio) * 1000)
+    return r
 
 
 def sse(evento: str, dados: Dict[str, Any]) -> str:

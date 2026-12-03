@@ -79,6 +79,7 @@ router.post('/pedidos', rateLimit, ah(async (req, res) => {
       itens: b.itens.map((i) => ({ produto_id: i.produto_id, quantidade: i.quantidade })),
       observacoes,
       chave_idempotencia: b.chave_idempotencia,
+      origem: 'formulario',
       comentario: 'Solicitação recebida pelo formulário público',
     }, null);
     return (await client.query('SELECT numero, total_centavos, entrega_prevista_em FROM pedidos WHERE id = $1', [id])).rows[0];

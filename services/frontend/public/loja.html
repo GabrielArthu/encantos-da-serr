@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#523420">
+  <meta name="description" content="Loja Encantos da Serra: queijos, doces e cachaças da Serra da Canastra. Monte o pedido, receba a cotação do frete e acompanhe tudo pelo celular.">
+  <title>Encantos da Serra · Loja</title>
+  <link rel="icon" href="assets/official/logo.webp" type="image/webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Lora:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="loja.css">
+</head>
+<body>
+  <a class="pular" href="#conteudo">Ir para o conteúdo</a>
+  <header class="topo" id="topo"></header>
+  <main id="conteudo" tabindex="-1"></main>
+  <nav class="barra" id="barra" aria-label="Navegação da loja"></nav>
+  <div id="folha-root"></div>
+  <div id="aviso" role="status" aria-live="polite"></div>
+  <noscript><p style="padding:24px;font-family:sans-serif">Ative o JavaScript para usar a loja Encantos da Serra.</p></noscript>
+  <!-- Scripts clássicos em ordem: compartilham o escopo global, e app.js inicia a loja por último. -->
+  <script src="js/loja/nucleo.js" defer></script>
+  <script src="js/loja/telas.js" defer></script>
+  <script src="js/loja/pedidos.js" defer></script>
+  <script src="js/loja/assistente.js" defer></script>
+  <script src="js/loja/app.js" defer></script>
+</body>
+</html>

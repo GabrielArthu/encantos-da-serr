@@ -8,7 +8,7 @@ const SEV = { critico: ['Exige ação', 'red', 'alert'], atencao: ['Atenção', 
 const verInsights = () => !isClient() && can('financeiro:ver') && can('chat');
 
 function indicadorHtml(ind) {
-  const valor = ind.formato === 'pct' ? `${ind.valor}%` : brl(ind.valor);
+  const valor = ind.formato === 'pct' ? `${ind.valor}%` : ind.formato === 'numero' ? Number(ind.valor).toLocaleString('pt-BR') : brl(ind.valor);
   const delta = ind.variacao_pct == null ? '' : `<span class="delta ${ind.variacao_pct > 0 ? 'up' : ind.variacao_pct < 0 ? 'down' : 'flat'}">${ind.variacao_pct > 0 ? '▲' : ind.variacao_pct < 0 ? '▼' : '='} ${Math.abs(ind.variacao_pct)}% em 30 dias</span>`;
   return `<div class="insight-kpi"><span>${esc(ind.rotulo)}</span><strong class="money">${valor}</strong>${delta}${ind.extra ? `<small>${esc(ind.extra)}</small>` : ''}</div>`;
 }
@@ -20,6 +20,7 @@ function insightCard(a) {
     <header><span class="insight-sev ${tom}">${icon(ico)}${rotulo}</span><h3>${esc(a.titulo)}</h3></header>
     ${indicadorHtml(a.indicador)}
     <p>${esc(a.detalhe)}</p>
+    ${a.proposta ? `<p class="insight-next"><b>Próximo passo</b>${esc(a.proposta)}</p>` : ''}
     ${links ? `<div class="chip-row">${links}</div>` : ''}
     <button class="text-link" data-action="ask-assistant" data-text="${esc(a.pergunta)}">${icon('message')}${esc(a.pergunta)}</button>
   </article>`;
