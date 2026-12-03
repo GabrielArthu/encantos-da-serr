@@ -1,3 +1,5 @@
+const zlib = require('zlib');
+
 class HttpError extends Error {
   constructor(status, message, details) {
     super(message);
@@ -25,4 +27,25 @@ function toInt(value, fallback = null) {
   return n;
 }
 
-module.exports = { HttpError, ah, errorHandler, toInt };
+/**
+ * Comprime respostas JSON maiores (catálogo, listas) quando o cliente aceita gzip.
+ * Na rede do celular o catálogo cai de dezenas de KB para poucos; respostas pequenas saem como estão.
+ */
+function comprimirJson(req, res, next) {
+  const original = res.json.bind(res);
+  res.json = (corpo) => {
+    if (!/\bgzip\b/.test(String(req.headers['accept-encoding'] || '')) || res.getHeader('Content-Encoding')) return original(corpo);
+    let texto;
+    try { texto = JSON.stringify(corpo); } catch { return original(corpo); }
+    if (texto === undefined || texto.length < 1024) return original(corpo);
+    zlib.gzip(texto, { level: 6 }, (err, buf) => {
+      if (err || res.headersSent) { if (!res.headersSent) original(corpo); return; }
+      res.set({ 'Content-Type': 'application/json; charset=utf-8', 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' });
+      res.send(buf);
+    });
+    return res;
+  };
+  next();
+}
+
+module.exports = { HttpError, ah, errorHandler, toInt, comprimirJson };

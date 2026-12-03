@@ -8,17 +8,17 @@ const ROUTE_PERM = {
   'visao-geral': null, catalogo: null, empresa: null, api: null,
   pedidos: 'pedidos:ver', personalizados: 'personalizados:gerir', clientes: 'clientes:ver', estoque: 'estoque:ver',
   financeiro: 'financeiro:ver', fornecedores: 'produtores:ver', assistente: 'chat', separacao: 'estoque:movimentar',
-  relatorios: 'pedidos:ver', fatura: 'financeiro:ver',
+  relatorios: 'pedidos:ver', fatura: 'financeiro:ver', atendimento: 'pedidos:criar',
 };
 const ROUTE_LABELS = {
   'visao-geral': 'Visão geral', catalogo: 'Catálogo', pedidos: 'Pedidos', personalizados: 'Personalizados', clientes: 'Clientes', estoque: 'Estoque',
   financeiro: 'Financeiro', fornecedores: 'Produção', assistente: 'Assistente', empresa: 'Sobre a empresa', api: 'Console da API', separacao: 'Separação guiada',
-  relatorios: 'Relatórios', fatura: 'Segunda via da fatura',
+  relatorios: 'Relatórios', fatura: 'Segunda via da fatura', atendimento: 'Caixa de entrada',
 };
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 function navFor() {
   const all = [
-    ['visao-geral', 'grid', 'Visão geral'], ['catalogo', 'leaf', 'Catálogo'], ['pedidos', 'board', 'Pedidos'],
+    ['visao-geral', 'grid', 'Visão geral'], ['atendimento', 'message', 'Caixa de entrada'], ['catalogo', 'leaf', 'Catálogo'], ['pedidos', 'board', 'Pedidos'],
     ['personalizados', 'spark', 'Personalizados'], ['clientes', 'users', 'Clientes'], ['estoque', 'box', 'Estoque'],
     ['financeiro', 'wallet', 'Financeiro'], ['relatorios', 'chart', 'Relatórios'], ['fornecedores', 'compass', 'Produção'], ['assistente', 'message', 'Assistente'],
     ['empresa', 'mountain', 'Sobre a empresa'], ['api', 'terminal', 'Console da API'],
@@ -26,7 +26,7 @@ function navFor() {
   const by = {
     cliente_b2b: [['visao-geral', 'grid', 'Painel B2B'], ['catalogo', 'leaf', 'Catálogo Atacado'], ['pedidos', 'board', 'Meus Pedidos'], ['financeiro', 'wallet', 'Minhas Faturas & Fiado'], ['relatorios', 'chart', 'Minhas Compras'], ['empresa', 'mountain', 'Sobre a Empresa']],
     produtor: [['visao-geral', 'grid', 'Painel do Produtor'], ['estoque', 'box', 'Remessas & Lotes'], ['fornecedores', 'compass', 'Minha Capacidade'], ['catalogo', 'leaf', 'Catálogo Oficial'], ['empresa', 'mountain', 'Sobre a Empresa']],
-    atendimento: [['visao-geral', 'grid', 'Visão geral'], ['catalogo', 'leaf', 'Catálogo'], ['pedidos', 'board', 'Pedidos'], ['personalizados', 'spark', 'Personalizados'], ['clientes', 'users', 'Clientes'], ['relatorios', 'chart', 'Relatórios'], ['empresa', 'mountain', 'Sobre a empresa'], ['api', 'terminal', 'Console da API']],
+    atendimento: [['visao-geral', 'grid', 'Visão geral'], ['atendimento', 'message', 'Caixa de entrada'], ['pedidos', 'board', 'Pedidos'], ['catalogo', 'leaf', 'Catálogo'], ['personalizados', 'spark', 'Personalizados'], ['clientes', 'users', 'Clientes'], ['relatorios', 'chart', 'Relatórios'], ['empresa', 'mountain', 'Sobre a empresa'], ['api', 'terminal', 'Console da API']],
     operacoes: [['visao-geral', 'grid', 'Visão geral'], ['separacao', 'check', 'Separação guiada'], ['estoque', 'box', 'Estoque & Reposição'], ['pedidos', 'board', 'Expedição'], ['fornecedores', 'compass', 'Produtores & Compras'], ['relatorios', 'chart', 'Relatórios'], ['catalogo', 'leaf', 'Catálogo']],
     financeiro: [['visao-geral', 'grid', 'Visão geral'], ['financeiro', 'wallet', 'Financeiro & Fiado'], ['pedidos', 'board', 'Pedidos & Faturamento'], ['clientes', 'users', 'Clientes & Crédito'], ['relatorios', 'chart', 'Relatórios'], ['assistente', 'message', 'Assistente financeiro'], ['api', 'terminal', 'Console da API']],
   };
@@ -35,8 +35,10 @@ function navFor() {
 const route = () => (location.hash.slice(1).split('?')[0] || '/visao-geral').replace(/^\//, '');
 
 async function loadAlerts() {
-  const out = { blocked: [], attention: [], late: [], pendingCustom: [], openOrders: 0 };
+  const out = { blocked: [], attention: [], late: [], pendingCustom: [], openOrders: 0, inbox: 0, inboxLate: 0 };
   const jobs = [];
+  // Fila da loja: fretes a cotar e mensagens sem resposta aparecem no menu de quem atende.
+  if (isInternal() && can('pedidos:criar')) jobs.push(api('/api/atendimento/caixa').then((c) => { out.inbox = c.contagem.cotacoes + c.contagem.mensagens + c.contagem.excecoes; out.inboxLate = c.contagem.atrasadas; }));
   if (can('estoque:ver')) {
     jobs.push(api('/api/estoque/alertas').then((a) => {
       out.blocked = a.validade.filter((l) => l.status_validade === 'bloqueado');
@@ -68,12 +70,13 @@ function alertRows(a) {
 
 function shell(content, r) {
   const nav = navFor();
-  const a = state.alerts || { blocked: [], attention: [], late: [], pendingCustom: [], openOrders: 0 };
+  const a = state.alerts || { blocked: [], attention: [], late: [], pendingCustom: [], openOrders: 0, inbox: 0, inboxLate: 0 };
   const dark = document.documentElement.dataset.theme === 'dark';
   const apiLink = nav.find(([id]) => id === 'api');
   const navLink = ([id, ico, label]) => `
     <a class="nav-item" href="#/${id}"${id === r ? ' aria-current="page"' : ''}>${icon(ico)}${label}
       ${id === 'pedidos' && a.openOrders ? `<span class="nav-count" title="${plural(a.openOrders, 'pedido em aberto', 'pedidos em aberto')}">${a.openOrders}</span>` : ''}
+      ${id === 'atendimento' && a.inbox ? `<span class="nav-count${a.inboxLate ? ' late' : ''}" title="${plural(a.inbox, 'item aguardando', 'itens aguardando')} a equipe${a.inboxLate ? ` · ${a.inboxLate} fora do prazo` : ''}">${a.inbox}</span>` : ''}
     </a>`;
   return `
   <button class="skip-link" data-action="skip">Pular para o conteúdo</button>
@@ -97,6 +100,7 @@ function shell(content, r) {
           ${apiLink ? navLink(apiLink) : ''}
           ${can('estoque:movimentar') && !nav.some(([id]) => id === 'separacao') ? navLink(['separacao', 'check', 'Separação guiada']) : ''}
           <button class="nav-item" data-action="view-rbac">${icon('shield')}Matriz de Permissões</button>
+          <a class="nav-item" href="loja.html" target="_blank" rel="noopener">${icon('cart')}Loja do cliente</a>
           <a class="nav-item" href="#/solicitar">${icon('link')}Formulário público</a>
           <button class="nav-item" data-action="toggle-theme" aria-pressed="${dark}">${icon(dark ? 'sun' : 'moon')}${dark ? 'Tema claro' : 'Tema escuro'}</button>
           <button class="nav-item" data-action="logout">${icon('logout')}Sair</button>

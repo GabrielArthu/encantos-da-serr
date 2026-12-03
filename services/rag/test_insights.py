@@ -30,6 +30,40 @@ class Achados(unittest.TestCase):
         self.assertTrue(r["resumo"]["texto"])
         self.assertLessEqual(len(r["perguntas"]), 6)
 
+    def test_todo_achado_tem_proximo_passo(self):
+        r = gerar_insights(ADMIN)
+        for a in r["achados"]:
+            self.assertTrue(a.get("proposta"), a["id"])
+            self.assertTrue(a["proposta"].endswith("."), a["proposta"])
+            self.assertNotRegex(main.fold(a["proposta"]), main.ACAO_FEITA_RE, "propõe, não diz que fez")
+
+    def test_proposta_usa_numeros_do_proprio_achado(self):
+        normal = lambda s: s.replace(" ", "")  # noqa: E731
+        for a in gerar_insights(ADMIN)["achados"]:
+            lastro = {normal(v) for v in main.VALOR_RE.findall(a["detalhe"])}
+            for v in main.VALOR_RE.findall(a["proposta"]):
+                self.assertIn(normal(v), lastro, f"{a['id']}: {v} não está no detalhe")
+
+    def test_loja_entra_na_revisao_sem_dados_pessoais(self):
+        r = gerar_insights(ADMIN)
+        loja = next((a for a in r["achados"] if a["id"] == "loja"), None)
+        self.assertIsNotNone(loja, "a conta de demonstração da loja tem pedidos nos últimos 30 dias")
+        self.assertEqual(loja["indicador"]["formato"], "pct")
+        self.assertEqual(loja["links"], [])
+        with main.cursor(readonly=True) as cur:
+            cur.execute("SELECT c.nome, u.email FROM clientes c JOIN usuarios u ON u.cliente_id = c.id WHERE u.perfil = 'cliente_b2c'")
+            pessoas = cur.fetchall()
+        self.assertTrue(pessoas)
+        for a in r["achados"]:
+            if a["id"] in ("loja", "interesses"):
+                for p in pessoas:
+                    self.assertNotIn(p["nome"], a["detalhe"] + a["proposta"])
+                    self.assertNotIn(p["email"], a["detalhe"] + a["proposta"])
+
+    def test_resumo_local_termina_com_proximo_passo(self):
+        achados = [{"severidade": "critico", "curto": "R$ 10,00 vencidos", "proposta": "Cobrar primeiro o ES-1."}, {"severidade": "ok", "curto": "recebimentos em alta"}]
+        self.assertEqual(resumo_local(achados), "Prioridades: R$ 10,00 vencidos. Além disso, recebimentos em alta. Próximo passo: Cobrar primeiro o ES-1.")
+
     def test_sem_financeiro(self):
         with self.assertRaises(HTTPException) as ctx:
             gerar_insights(OPERACOES)

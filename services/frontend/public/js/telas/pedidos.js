@@ -9,6 +9,7 @@ function dropTargets(o) {
   if (!isInternal()) return [];
   return (TRANSITIONS[o.status] || []).filter((s) => s !== 'cancelado' && canMove(s)
     && (s !== 'orcamento' || o.tipo === 'personalizado')
+    && !(s === 'aguardando_pagamento' && o.origem === 'loja') // na loja, o aceite do cliente é que leva o pedido ao Acerto
     && !(s === 'aguardando_pagamento' && o.tipo === 'personalizado' && o.orcamento_status !== 'aprovado'));
 }
 
@@ -21,10 +22,11 @@ function ticket(o) {
     <h3>${isSupplier() ? 'Pedido com o seu produto' : esc(o.cliente_nome)}</h3>
     ${isSupplier() ? '' : badge(o.cliente_tipo === 'B2B' ? 'Comercial B2B' : 'Consumidor varejo', o.cliente_tipo === 'B2B' ? 'amber' : 'gray')}
     ${o.tem_reserva ? '<span class="badge reserve">🔒 Lote reservado</span>' : ''}
-    ${o.financeiro && !isSupplier() ? finBadge(o.financeiro.status) : ''}
+    ${isSupplier() ? '' : o.pagamento_selo ? seloPagamento(o.pagamento_selo) : o.financeiro ? finBadge(o.financeiro.status) : ''}
+    ${selosLoja(o)}
     ${o.tipo === 'personalizado' && !isSupplier() ? `<p class="ticket-custom">✧ Cesta / personalizado${o.orcamento_status === 'aprovado' ? ' · orçamento aprovado' : o.orcamento_status === 'enviado' ? ' · orçamento enviado' : ' · aguardando orçamento'}</p>` : ''}
     <p class="summary">${itens.slice(0, 2).map((i) => `${qtdNum(i.quantidade_milesimos)}× ${esc(i.nome)}`).join('<br>')}${itens.length > 2 ? `<br>+ ${plural(itens.length - 2, 'produto', 'produtos')}` : ''}</p>
-    <div class="ticket-footer"><span>${short(o.entrega_prevista_em)}${o.condicao_pagamento === 'prazo' && !isSupplier() ? ' · a prazo' : ''}</span><strong>${o.total_centavos == null ? plural(itens.length, 'item', 'itens') : brl(o.total_centavos)}</strong></div>
+    <div class="ticket-footer"><span>${short(o.entrega_prevista_em)}${o.condicao_pagamento === 'prazo' && !isSupplier() ? ' · a prazo' : ''}</span><strong>${o.total_centavos == null ? plural(itens.length, 'item', 'itens') : brl(o.total_centavos) + (o.frete_pendente ? ' + frete' : '')}</strong></div>
   </div>`;
 }
 
@@ -33,6 +35,7 @@ function boardColumns(custom) {
   if (ui.pedidoFiltro === 'b2b') list = list.filter((o) => o.cliente_tipo === 'B2B');
   if (ui.pedidoFiltro === 'whatsapp') list = list.filter((o) => o.canal_nome === 'WhatsApp');
   if (ui.pedidoFiltro === 'prazo') list = list.filter((o) => o.condicao_pagamento === 'prazo');
+  if (ui.pedidoFiltro === 'loja') list = list.filter((o) => o.origem === 'loja');
   if (ui.pedidoBusca) {
     const q = fold(ui.pedidoBusca);
     list = list.filter((o) => fold(`${isSupplier() ? '' : o.cliente_nome} ${o.numero}`).includes(q));
@@ -55,7 +58,7 @@ async function viewBoard(custom = false) {
   if (isClient()) notice = segregated(`<strong>Visão segregada B2B:</strong> acompanhando somente os pedidos de <strong>${esc(state.user.nome)}</strong>. Pedidos de outros estabelecimentos ficam ocultos.`);
   if (isSupplier()) notice = segregated('<strong>Visão segregada do produtor:</strong> exibindo somente pedidos que contêm os seus produtos. Clientes, outros itens e valores ficam protegidos.');
   const tabs = isInternal() ? `<div class="tabs" role="group" aria-label="Filtros de pedidos">
-    ${[['todos', custom ? 'Personalizados' : 'Todos os pedidos'], ['b2b', 'Empórios e pousadas (B2B)'], ['whatsapp', 'Canal WhatsApp'], ['prazo', 'A prazo (fiado)']].map(([f, t]) => `<button class="tab ${ui.pedidoFiltro === f ? 'active' : ''}" data-action="order-filter" data-filter="${f}" aria-pressed="${ui.pedidoFiltro === f}">${t}</button>`).join('')}
+    ${[['todos', custom ? 'Personalizados' : 'Todos os pedidos'], ['loja', 'Loja online'], ['b2b', 'Empórios e pousadas (B2B)'], ['whatsapp', 'Canal WhatsApp'], ['prazo', 'A prazo (fiado)']].map(([f, t]) => `<button class="tab ${ui.pedidoFiltro === f ? 'active' : ''}" data-action="order-filter" data-filter="${f}" aria-pressed="${ui.pedidoFiltro === f}">${t}</button>`).join('')}
   </div>` : '<div></div>';
   const cols = boardColumns(custom);
   return pageHeading('CENTRAL DE PEDIDOS · CAMINHO DA SERRA',
@@ -86,7 +89,8 @@ async function orderDetail(id) {
   const pers = o.personalizado;
   const ultimoOrc = pers?.orcamentos?.at(-1);
   const etapas = (o.proximas_etapas || []).filter((s) => s !== 'cancelado' && s !== 'orcamento' && canMove(s))
-    .filter((s) => !(s === 'aguardando_pagamento' && o.tipo === 'personalizado' && o.status === 'analise'));
+    .filter((s) => !(s === 'aguardando_pagamento' && o.tipo === 'personalizado' && o.status === 'analise'))
+    .filter((s) => !(s === 'aguardando_pagamento' && o.origem === 'loja'));
   const proximas = (o.proximas_etapas || []).filter((s) => s !== 'cancelado' && s !== 'orcamento');
   const podeCancelar = (o.proximas_etapas || []).includes('cancelado') && canMove('cancelado');
   const pagamento = o.condicao_pagamento === 'prazo' ? `A prazo · vencimento em ${date(o.vencimento_em)}` : `À vista${o.meio_pagamento_previsto ? ` · ${MEIOS[o.meio_pagamento_previsto]}` : ''}`;
@@ -101,7 +105,9 @@ async function orderDetail(id) {
   let responsibility = '';
   if (isInternal() && !etapas.length && proximas.length) {
     const donos = [...new Set(proximas.flatMap((s) => TRANSITION_ROLES[s] || []))].map(perfilNome).join(' ou ');
-    const motivo = o.tipo === 'personalizado' && o.status === 'analise' ? 'O próximo passo é enviar o orçamento ao cliente.' : `A próxima etapa é responsabilidade de <strong>${esc(donos)}</strong>.`;
+    const motivo = o.origem === 'loja' && ['novo', 'analise', 'orcamento'].includes(o.status)
+      ? (o.loja?.cotacoes[0]?.status === 'publicada' ? 'O próximo passo é do cliente: aceitar a cotação em Meus pedidos. O pedido segue para o Acerto sozinho.' : 'O próximo passo é enviar a cotação de frete. O pedido vai para o Acerto quando o cliente aceitar.')
+      : o.tipo === 'personalizado' && o.status === 'analise' ? 'O próximo passo é enviar o orçamento ao cliente.' : `A próxima etapa é responsabilidade de <strong>${esc(donos)}</strong>.`;
     responsibility = `<div class="note">${motivo} O perfil ${esc(state.user.perfil_nome)} acompanha o pedido sem alterar a etapa.</div>`;
   }
 
@@ -110,7 +116,7 @@ async function orderDetail(id) {
     + `<div class="actions">${statusBadge(o.status)}${badge(o.canal_nome, 'gray')}
       ${o.alocacoes?.some((x) => x.status === 'reservada') ? '<span class="badge reserve">🔒 Lote reservado</span>' : ''}
       ${o.tipo === 'personalizado' ? badge('Cesta personalizada', 'purple') : ''}
-      ${fin ? finBadge(fin.status_financeiro) : ''}
+      ${o.pagamento_selo ? seloPagamento(o.pagamento_selo) : fin ? finBadge(fin.status_financeiro) : ''}
       ${o.pedido_origem_numero ? badge(`Recompra de ${o.pedido_origem_numero}`, 'blue') : ''}</div>
     <div class="modal-section details-grid">
       <div><span class="field-label">Previsão de entrega</span><div class="field-value">${date(o.entrega_prevista_em)}</div></div>
@@ -133,6 +139,7 @@ async function orderDetail(id) {
             <button type="button" class="btn danger small" data-action="refuse-quote" data-id="${o.id}" data-rev="${ultimoOrc.revisao}">Cliente recusou</button>` : ''}
           </div>
         </form>` : ''}` : ''}
+    ${lojaSection(o)}
     <div class="modal-section">
       <h3>${isSupplier() ? 'Seu produto neste pedido' : 'Iguarias solicitadas'}</h3>
       <div class="table-wrap"><table>
@@ -140,7 +147,7 @@ async function orderDetail(id) {
         <tbody>${o.itens.map((i) => `<tr><td class="wrap"><div class="customer-cell">${productThumb(i.produto_id, i.nome_snapshot)}<div><strong>${esc(i.nome_snapshot)}</strong>${i.refrigerado ? '<span class="cell-muted">❄ Refrigerado</span>' : ''}</div></div></td><td>${qtd(i.quantidade_milesimos, i.unidade_snapshot)}</td>${mostraValores ? `<td>${brl(i.preco_unitario_centavos)}</td><td>${brl(i.subtotal_centavos)}</td>` : ''}</tr>`).join('')}</tbody>
       </table></div>
       ${mostraValores ? `${o.frete_centavos || o.personalizacao_centavos || o.desconto_centavos ? `<p class="subtitle" style="text-align:right;margin-top:10px">${o.frete_centavos ? `Frete ${brl(o.frete_centavos)} · ` : ''}${o.personalizacao_centavos ? `Personalização ${brl(o.personalizacao_centavos)} · ` : ''}${o.desconto_centavos ? `Desconto −${brl(o.desconto_centavos)}` : ''}</p>` : ''}
-        <div class="form-total"><span>Total do pedido</span><strong>${brl(o.total_centavos)}</strong></div>` : '<p class="subtitle">Outros itens, valores e dados do cliente ficam ocultos para o produtor.</p>'}
+        <div class="form-total"><span>${o.frete_pendente ? 'Produtos (frete a cotar)' : o.loja?.cotacoes[0]?.status === 'publicada' ? 'Produtos (frete entra no aceite do cliente)' : 'Total do pedido'}</span><strong>${brl(o.total_centavos)}</strong></div>` : '<p class="subtitle">Outros itens, valores e dados do cliente ficam ocultos para o produtor.</p>'}
     </div>
     ${fin ? `<div class="modal-section"><h3>Financeiro</h3>
       <div class="details-grid">
@@ -156,6 +163,11 @@ async function orderDetail(id) {
     ${o.historico?.length && !isSupplier() ? `<div class="modal-section"><h3>Histórico</h3><div class="activity" style="padding:0">${o.historico.map((h) => `<div class="activity-item"><i class="activity-point"></i><div><p>${esc(STATUS[h.status_novo]?.[0] || h.status_novo)}</p><small>${datetime(h.alterado_em)}${h.comentario ? ` · ${esc(h.comentario)}` : ''}${h.usuario_nome ? ` · ${esc(h.usuario_nome)}` : ''}</small></div></div>`).join('')}</div></div>` : ''}
     ${responsibility}
     ${actions ? `<div class="modal-footer">${actions}</div>` : ''}`);
+  if (o.origem === 'loja' && $('#order-chat')) {
+    const f = $('#freight-form');
+    if (f) atualizarTotalCotacao(f);
+    carregarConversa(o.id);
+  }
 }
 
 async function fefoGuide(id) {

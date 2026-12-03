@@ -2,14 +2,17 @@ const express = require('express');
 const cors = require('cors');
 const db = require('./db');
 const { PROFILES, authenticate, login, publicUser } = require('./auth');
-const { ah, errorHandler, HttpError } = require('./http');
+const { ah, errorHandler, HttpError, comprimirJson } = require('./http');
 const { seedDemo } = require('./seedDemo');
 const { migrar } = require('./migracoes');
 const { agendarAvisos } = require('./services/avisos');
+const loja = require('./services/loja');
+const { seedLoja } = require('./seedLoja');
 
 const app = express();
 app.set('trust proxy', true);
 app.use(cors());
+app.use(comprimirJson);
 app.use(express.json({ limit: '1mb' }));
 
 const PORT = process.env.PORT || 4000;
@@ -72,6 +75,32 @@ const ROTAS = [
   ['GET', '/api/relatorios', 'Relatórios disponíveis para o perfil'],
   ['GET', '/api/relatorios/:tipo', 'Relatório (ini, fim, formato=csv)'],
   ['GET', '/api/portal/resumo', 'Portal B2B: crédito, faturas, pedidos para repetir e mais comprados'],
+  ['GET', '/api/atendimento/caixa', 'Caixa de entrada da loja: cotações pendentes pelo prazo, mensagens não lidas, exceções e meus atendimentos'],
+  ['POST', '/api/pedidos/:id/cotacoes', 'Publicar cotação de frete {frete_centavos, adicional_centavos, desconto_centavos, modalidade, prazo_entrega_dias, validade_horas}'],
+  ['GET', '/api/pedidos/:id/mensagens', 'Conversa do pedido da loja (inclui notas internas)'],
+  ['POST', '/api/pedidos/:id/mensagens', 'Responder ao cliente ou registrar nota interna {texto, interna}'],
+  ['POST', '/api/pedidos/:id/assumir', 'Assumir o atendimento do pedido da loja'],
+  ['GET', '/api/loja/config', 'Loja: forma de pagamento, prazo de cotação e opções do cadastro'],
+  ['POST', '/api/loja/conta', 'Loja: iniciar cadastro (envia código por e-mail)'],
+  ['POST', '/api/loja/conta/verificar', 'Loja: confirmar o código e criar a conta'],
+  ['POST', '/api/loja/sessao', 'Loja: entrar (token de 15 min + renovação)'],
+  ['POST', '/api/loja/sessao/renovar', 'Loja: trocar o token de renovação'],
+  ['POST', '/api/loja/sessao/sair', 'Loja: encerrar a sessão'],
+  ['POST', '/api/loja/senha/codigo', 'Loja: pedir código para trocar a senha'],
+  ['POST', '/api/loja/senha/trocar', 'Loja: trocar a senha com o código'],
+  ['GET', '/api/loja/recomendacoes', 'Loja: produtos sugeridos pelas preferências e compras'],
+  ['POST', '/api/loja/assistente', 'Loja: assistente de produtos (receitas, harmonizações e dúvidas)'],
+  ['GET', '/api/loja/conta', 'Loja: dados da conta do cliente'],
+  ['PATCH', '/api/loja/conta', 'Loja: atualizar telefone, endereço, preferências e aviso por WhatsApp'],
+  ['GET', '/api/loja/pedidos', 'Loja: meus pedidos'],
+  ['POST', '/api/loja/pedidos', 'Loja: enviar o carrinho para cotação de frete'],
+  ['GET', '/api/loja/pedidos/:id', 'Loja: detalhe, cotação, pagamento e conversa do pedido'],
+  ['POST', '/api/loja/pedidos/:id/mensagens', 'Loja: mensagem para a equipe'],
+  ['POST', '/api/loja/pedidos/:id/cotacao/:revisao/aceitar', 'Loja: aceitar a cotação e gerar a cobrança'],
+  ['POST', '/api/loja/pedidos/:id/cotacao/nova', 'Loja: pedir nova cotação'],
+  ['POST', '/api/loja/pedidos/:id/cancelar', 'Loja: cancelar (antes do pagamento) ou pedir cancelamento'],
+  ['POST', '/api/loja/pagamentos/retorno', 'Loja: confirmar o pagamento na volta do checkout'],
+  ['POST', '/api/loja/pagamentos/infinitepay/webhook', 'Aviso de pagamento da InfinitePay (confirmado por payment_check)'],
 ].map(([method, path, descricao]) => ({ method, path, descricao }));
 
 app.get('/health', ah(async (req, res) => {
@@ -103,6 +132,8 @@ app.use('/api/assistente', require('./routes/assistente'));
 app.use('/api/avisos', require('./routes/avisos'));
 app.use('/api/relatorios', require('./routes/relatorios'));
 app.use('/api/portal', require('./routes/portal'));
+app.use('/api/atendimento', require('./routes/atendimento'));
+app.use('/api/loja', require('./routes/loja'));
 
 app.use((req, res, next) => next(new HttpError(404, `Rota ${req.method} ${req.path} não encontrada.`)));
 app.use(errorHandler);
@@ -112,12 +143,14 @@ async function start() {
   if (process.env.SEED_DEMO !== 'false') {
     try {
       await seedDemo();
+      await seedLoja();
     } catch (err) {
       console.error('[seed-demo] falhou:', err.message);
     }
   }
   app.listen(PORT, () => console.log(`[Encantos API v2] Rodando na porta ${PORT}`));
   agendarAvisos();
+  loja.agendar();
 }
 
 if (require.main === module) start();

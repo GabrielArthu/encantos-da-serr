@@ -2,6 +2,8 @@ const express = require('express');
 const db = require('../db');
 const rules = require('../businessRules');
 const service = require('../services/pedidos');
+const loja = require('../services/loja');
+const { despacharEnvios } = require('../services/avisos');
 const { ah, HttpError, toInt } = require('../http');
 const { authenticate, requirePermission, can, isInternal } = require('../auth');
 
@@ -66,22 +68,35 @@ router.get('/', ah(async (req, res) => {
   if (req.query.ativos === 'true') where.push("p.status NOT IN ('entregue','cancelado')");
 
   const verFinanceiro = can(req.user, 'financeiro:ver') || req.user.perfil === 'atendimento';
+  const interno = isInternal(req.user);
   const { rows } = await db.query(`
     SELECT p.id, p.numero, p.status, p.tipo, p.criado_em, p.entrega_prevista_em, p.condicao_pagamento, p.vencimento_em,
       p.total_centavos, p.cliente_id, c.nome AS cliente_nome, c.tipo AS cliente_tipo, can.nome AS canal_nome,
+      p.origem, p.frete_pendente, p.cotacao_prazo_em, p.atendente_id, p.estoque_pendente,
       (SELECT json_agg(json_build_object('produto_id', ip.produto_id, 'nome', ip.nome_snapshot, 'quantidade_milesimos', ip.quantidade_milesimos, 'subtotal_centavos', ip.subtotal_centavos) ORDER BY ip.id)
          FROM itens_pedido ip WHERE ip.pedido_id = p.id) AS itens,
       EXISTS (SELECT 1 FROM alocacoes_lotes a JOIN itens_pedido i ON i.id = a.item_pedido_id WHERE i.pedido_id = p.id AND a.status = 'reservada') AS tem_reserva,
       (SELECT o.status FROM orcamentos_personalizados o JOIN personalizados ps ON ps.id = o.personalizado_id
          WHERE ps.pedido_id = p.id ORDER BY o.revisao DESC LIMIT 1) AS orcamento_status,
-      ${verFinanceiro ? `(SELECT json_build_object('status', crs.status_financeiro, 'saldo_centavos', crs.saldo_centavos, 'recebido_centavos', crs.recebido_centavos, 'vencimento_em', crs.vencimento_em)
-         FROM vw_contas_receber_saldos crs WHERE crs.pedido_id = p.id)` : 'NULL'} AS financeiro
+      (SELECT q.status FROM cotacoes_frete q WHERE q.pedido_id = p.id ORDER BY q.revisao DESC LIMIT 1) AS cotacao_status,
+      (SELECT COUNT(*)::INTEGER FROM mensagens_pedido m WHERE m.pedido_id = p.id AND m.autor_tipo = 'cliente' AND m.criado_em > COALESCE(p.equipe_leu_em, '-infinity')) AS nao_lidas,
+      (SELECT json_build_object('status_financeiro', crs.status_financeiro, 'saldo_centavos', crs.saldo_centavos, 'recebido_centavos', crs.recebido_centavos, 'vencimento_em', crs.vencimento_em)
+         FROM vw_contas_receber_saldos crs WHERE crs.pedido_id = p.id) AS fin
     FROM pedidos p
     JOIN clientes c ON c.id = p.cliente_id
     JOIN canais can ON can.id = p.canal_id
     WHERE ${where.join(' AND ')}
     ORDER BY p.criado_em DESC, p.id DESC`, params);
-  res.json(req.user.perfil === 'produtor' ? rows.map(({ cliente_nome, cliente_id, total_centavos, ...r }) => r) : rows);
+  const agora = new Date();
+  const saida = rows.map(({ fin, ...r }) => {
+    // O selo de pagamento (sem valores) aparece para toda a equipe; saldo e recebido, só para quem vê o financeiro.
+    const out = { ...r, financeiro: verFinanceiro && fin ? { status: fin.status_financeiro, saldo_centavos: fin.saldo_centavos, recebido_centavos: fin.recebido_centavos, vencimento_em: fin.vencimento_em } : null };
+    if (interno || verFinanceiro) out.pagamento_selo = rules.paymentBadge(r, fin);
+    if (interno) out.prazo_cotacao = loja.prazoStatus(r.frete_pendente ? r.cotacao_prazo_em : null, agora);
+    else for (const k of ['frete_pendente', 'cotacao_prazo_em', 'atendente_id', 'estoque_pendente', 'cotacao_status', 'nao_lidas', 'origem']) delete out[k];
+    return out;
+  });
+  res.json(req.user.perfil === 'produtor' ? saida.map(({ cliente_nome, cliente_id, total_centavos, pagamento_selo, ...r }) => r) : saida);
 }));
 
 router.post('/', requirePermission('pedidos:criar'), ah(async (req, res) => {
@@ -150,6 +165,47 @@ router.post('/:id/orcamentos', requirePermission('personalizados:gerir'), ah(asy
 router.post('/:id/orcamentos/:revisao/:decisao(aprovar|recusar)', requirePermission('personalizados:gerir'), ah(async (req, res) => {
   const id = toInt(req.params.id);
   await db.withTransaction((client) => service.decidirOrcamento(client, id, toInt(req.params.revisao), req.params.decisao, req.body, req.user));
+  res.json(await redact(await service.detalhar(db, id), req.user));
+}));
+
+// ---------------------------------------------------------------------------
+// Pedidos da loja: cotação de frete, conversa com o cliente e responsável pelo atendimento
+// ---------------------------------------------------------------------------
+function equipeDeAtendimento(req, res, next) {
+  if (!isInternal(req.user) || !can(req.user, 'pedidos:criar')) return next(new HttpError(403, 'Somente o atendimento responde ao cliente e cota o frete.'));
+  next();
+}
+function equipe(req, res, next) {
+  if (!isInternal(req.user)) return next(new HttpError(403, 'Restrito à equipe interna.'));
+  next();
+}
+
+router.post('/:id/cotacoes', equipeDeAtendimento, ah(async (req, res) => {
+  const id = toInt(req.params.id);
+  await db.withTransaction((client) => loja.publicarCotacao(client, id, req.body, req.user));
+  despacharEnvios().catch((err) => console.error('[avisos] despacho falhou:', err.message));
+  res.status(201).json(await redact(await service.detalhar(db, id), req.user));
+}));
+
+router.get('/:id/mensagens', equipe, ah(async (req, res) => {
+  const id = toInt(req.params.id);
+  const pedido = (await db.query('SELECT origem FROM pedidos WHERE id = $1', [id])).rows[0];
+  if (!pedido) throw new HttpError(404, 'Pedido não encontrado.');
+  const lista = await loja.mensagens(db, id, { internas: true });
+  // Abrir a conversa marca como lida só para quem atende; os demais perfis apenas consultam.
+  if (can(req.user, 'pedidos:criar')) await db.query('UPDATE pedidos SET equipe_leu_em = CURRENT_TIMESTAMP WHERE id = $1', [id]);
+  res.json({ pedido_id: id, pode_responder: can(req.user, 'pedidos:criar') && pedido.origem === 'loja', mensagens: lista });
+}));
+
+router.post('/:id/mensagens', equipeDeAtendimento, ah(async (req, res) => {
+  const id = toInt(req.params.id);
+  await db.withTransaction((client) => loja.mensagemDaEquipe(client, id, { texto: req.body.texto, interna: req.body.interna === true }, req.user));
+  res.status(201).json({ pedido_id: id, pode_responder: true, mensagens: await loja.mensagens(db, id, { internas: true }) });
+}));
+
+router.post('/:id/assumir', equipeDeAtendimento, ah(async (req, res) => {
+  const id = toInt(req.params.id);
+  await db.withTransaction((client) => loja.assumir(client, id, req.user));
   res.json(await redact(await service.detalhar(db, id), req.user));
 }));
 

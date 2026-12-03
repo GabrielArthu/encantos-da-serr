@@ -81,24 +81,46 @@ function isInternal(user) {
   return Boolean(user) && PROFILES[user.perfil]?.tipo === 'interno';
 }
 
-function sign(usuario) {
+// Cada token vale para um público só: o do ERP não entra na loja e o da loja não entra no ERP.
+const AUD_ERP = 'erp';
+const AUD_LOJA = 'loja';
+const PERFIL_LOJA = 'cliente_b2c';
+const TOKEN_TTL_LOJA = '15m';
+
+function sign(usuario, { aud = AUD_ERP, ttl = TOKEN_TTL } = {}) {
   return jwt.sign(
-    { sub: usuario.id, perfil: usuario.perfil, nome: usuario.nome, cliente_id: usuario.cliente_id, produtor_id: usuario.produtor_id },
+    { sub: usuario.id, perfil: usuario.perfil, nome: usuario.nome, cliente_id: usuario.cliente_id, produtor_id: usuario.produtor_id, aud },
     JWT_SECRET,
-    { expiresIn: TOKEN_TTL },
+    { expiresIn: ttl },
   );
 }
 
-function decode(req) {
+/** Tokens emitidos antes da separação não têm `aud` e continuam valendo só para o ERP até expirarem. */
+function decode(req, aud = AUD_ERP) {
   const header = req.headers.authorization || '';
   const [scheme, token] = header.split(' ');
   if (scheme !== 'Bearer' || !token) return null;
   try {
     const p = jwt.verify(token, JWT_SECRET);
+    if ((p.aud || AUD_ERP) !== aud) return null;
+    if ((p.perfil === PERFIL_LOJA) !== (aud === AUD_LOJA)) return null;
     return { id: p.sub, perfil: p.perfil, nome: p.nome, cliente_id: p.cliente_id, produtor_id: p.produtor_id };
   } catch {
     return null;
   }
+}
+
+/** Sessão da loja: exige token da loja e um cliente vinculado; toda consulta filtra por esse cliente. */
+function authenticateLoja(req, res, next) {
+  const user = decode(req, AUD_LOJA);
+  if (!user || !user.cliente_id) return next(new HttpError(401, 'Entre na sua conta para continuar.'));
+  req.user = user;
+  next();
+}
+
+function optionalLoja(req, res, next) {
+  req.user = decode(req, AUD_LOJA);
+  next();
 }
 
 function authenticate(req, res, next) {
@@ -123,7 +145,8 @@ function requirePermission(permissao) {
 async function login(email, senha) {
   const { rows } = await db.query('SELECT * FROM usuarios WHERE lower(email) = lower($1) AND ativo = TRUE', [email || '']);
   const usuario = rows[0];
-  if (!usuario || !(await bcrypt.compare(String(senha || ''), usuario.senha_hash))) {
+  // Conta de consumidor não entra no ERP; a resposta é a mesma de senha errada para não revelar que o e-mail existe.
+  if (!usuario || usuario.perfil === PERFIL_LOJA || !(await bcrypt.compare(String(senha || ''), usuario.senha_hash))) {
     throw new HttpError(401, 'E-mail ou senha inválidos.');
   }
   return { token: sign(usuario), usuario: publicUser(usuario) };
@@ -144,4 +167,4 @@ function publicUser(u) {
   };
 }
 
-module.exports = { PROFILES, can, isInternal, authenticate, optionalAuth, requirePermission, login, publicUser };
+module.exports = { PROFILES, AUD_LOJA, PERFIL_LOJA, TOKEN_TTL_LOJA, can, isInternal, sign, authenticate, authenticateLoja, optionalAuth, optionalLoja, requirePermission, login, publicUser };

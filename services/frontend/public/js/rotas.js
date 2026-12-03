@@ -19,7 +19,7 @@ const VIEWS = {
   'visao-geral': viewDashboard, catalogo: viewCatalog, pedidos: () => viewBoard(false), personalizados: () => viewBoard(true),
   clientes: viewClients, estoque: viewInventory, financeiro: viewFinance, fornecedores: viewProducers,
   empresa: viewCompany, assistente: viewAssistant, api: viewApiConsole, separacao: viewPicking,
-  relatorios: viewReports, fatura: viewInvoice,
+  relatorios: viewReports, fatura: viewInvoice, atendimento: viewInbox,
 };
 
 async function bootPublic() {

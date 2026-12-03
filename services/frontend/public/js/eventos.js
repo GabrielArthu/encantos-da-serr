@@ -135,6 +135,14 @@ document.addEventListener('click', async (ev) => {
     }
     case 'reverse': reverseModal(id, el.dataset.conta); break;
     case 'order-filter': ui.pedidoFiltro = el.dataset.filter; render(); break;
+    case 'inbox-tab': ui.caixaFila = el.dataset.filter; render(); break;
+    case 'assumir': {
+      el.disabled = true;
+      const ok = await guard(() => api(`/api/pedidos/${id}/assumir`, { method: 'POST', body: {} }));
+      if (ok) await afterChange('Atendimento no seu nome.', () => orderDetail(id));
+      else el.disabled = false;
+      break;
+    }
     case 'finance-filter': ui.financeFiltro = el.dataset.filter; render(); break;
     case 'client-type': ui.clienteTipo = el.dataset.filter; render(); break;
     case 'catalog-chip': ui.catalogo.categoria = el.dataset.filter; ui.catalogo.limite = 20; render(); break;
@@ -196,6 +204,7 @@ document.addEventListener('input', (ev) => {
   }
   const form = t.closest('form');
   if (form && form.id === 'public-form') updateItemsTotal(form);
+  if (form && form.id === 'freight-form') atualizarTotalCotacao(form);
   if (t.matches('[data-weight]')) {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(async () => {
@@ -238,6 +247,20 @@ document.addEventListener('submit', async (ev) => {
       case 'quote-form': {
         const ok = await api(`/api/pedidos/${form.dataset.id}/orcamentos`, { method: 'POST', body: { valor_centavos: Math.round(Number(f.valor) * 100), detalhes: f.detalhes } }).catch((e) => formError(form, e.message));
         if (ok) await afterChange('Revisão de orçamento enviada ao cliente.', () => orderDetail(form.dataset.id));
+        break;
+      }
+      case 'freight-form': {
+        const c = (v) => Math.round(Number(String(v || 0).replace(',', '.')) * 100);
+        if (f.frete === undefined || f.frete === '') { formError(form, 'Informe o frete. Para retirada ou frete grátis, use 0.'); break; }
+        const body = { frete_centavos: c(f.frete), desconto_centavos: c(f.desconto), adicional_centavos: c(f.adicional), modalidade: f.modalidade, prazo_entrega_dias: f.prazo === undefined || f.prazo === '' ? null : Number(f.prazo), validade_horas: f.validade || null, observacao: f.observacao || null };
+        const ok = await api(`/api/pedidos/${form.dataset.id}/cotacoes`, { method: 'POST', body }).catch((e) => formError(form, e.message));
+        if (ok) await afterChange('Cotação enviada. O cliente foi avisado.', () => orderDetail(form.dataset.id));
+        break;
+      }
+      case 'order-chat-form': {
+        const interna = form.interna.checked;
+        const d = await api(`/api/pedidos/${form.dataset.id}/mensagens`, { method: 'POST', body: { texto: f.texto, interna } }).catch((e) => formError(form, e.message));
+        if (d) { pintarConversa(d); toast(interna ? 'Nota interna registrada.' : 'Mensagem enviada ao cliente.'); $('#order-chat-text')?.focus(); }
         break;
       }
       case 'approve-form': {

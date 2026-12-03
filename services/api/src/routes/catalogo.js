@@ -57,6 +57,7 @@ function present(p, user) {
     verificado_em: p.verificado_em,
     perecivel: p.perecivel,
     refrigerado: p.refrigerado,
+    maior_idade: p.maior_idade,
     disponivel: p.liberado_milesimos > 0,
   };
   if (isInternal(user)) {

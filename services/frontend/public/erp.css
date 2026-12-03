@@ -541,3 +541,51 @@ kbd {
 .insight-kpi strong { font-size: 22px; }
 .insight-kpi small { color: var(--text-3); }
 .insight-questions { display: grid; gap: 8px; margin-top: 16px; }
+
+/* Atendimento da loja: caixa de entrada, selos do quadro, cotação e conversa do pedido */
+.badge.unread { background: var(--terracota); color: #fff; }
+.badge.unread svg { width: 12px; height: 12px; }
+.nav-count.late { background: var(--red); color: #fff; }
+.tab-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 4px; border-radius: 10px; background: var(--terracota); color: #fff; font-size: var(--fs-1); font-weight: 700; }
+.inbox { padding: 16px 18px; }
+.inbox .tabs { flex-wrap: wrap; }
+.inbox-hint { margin: 12px 0; }
+.inbox-list { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.inbox-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; min-width: 0; gap: 12px; align-items: center; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.inbox-row:hover { border-color: var(--ouro); }
+.inbox-row.late { border-left-color: var(--red); }
+.inbox-main { display: grid; gap: 6px; min-width: 0; }
+.inbox-flags { display: flex; flex-wrap: wrap; gap: 6px; }
+.inbox-last { color: var(--text-2); font-size: var(--fs-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inbox-side { display: grid; justify-items: end; gap: 2px; text-align: right; white-space: nowrap; }
+.inbox-side small { color: var(--text-3); font-size: var(--fs-1); }
+.store-flags { margin-bottom: 10px; }
+.store-owner { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-bottom: 12px; }
+.freight-form { padding: 14px; border: 1px dashed var(--line); border-radius: var(--r-md); background: var(--surface-2); }
+.freight-total { font-size: var(--fs-3); color: var(--text-2); }
+.freight-total strong { color: var(--text); font-size: var(--fs-4); }
+.freight-form .actions { align-items: center; }
+.order-chat { margin-top: 18px; display: grid; gap: 10px; }
+.order-chat h4 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-3); }
+.order-chat h4 svg { width: 16px; height: 16px; }
+.chat-list { list-style: none; margin: 0; padding: 4px; display: grid; gap: 8px; max-height: 320px; overflow-y: auto; }
+.chat-msg { max-width: 86%; padding: 8px 12px; border-radius: 12px; font-size: var(--fs-3); display: grid; gap: 2px; }
+.chat-msg p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-msg time, .chat-author { font-size: var(--fs-1); color: var(--text-3); }
+.chat-author { font-weight: 700; }
+.chat-msg.cliente { justify-self: start; background: var(--surface-3); border-bottom-left-radius: 3px; }
+.chat-msg.equipe { justify-self: end; background: var(--blue-soft); border-bottom-right-radius: 3px; }
+.chat-msg.interna { justify-self: end; background: var(--gold-soft); border: 1px dashed var(--ouro); }
+.chat-msg.sistema { justify-self: center; max-width: 100%; text-align: center; color: var(--text-3); font-size: var(--fs-2); padding: 2px 8px; }
+#order-chat-form { display: grid; gap: 8px; }
+.order-chat-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.order-chat-actions .check { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; font-size: var(--fs-2); font-weight: 500; margin: 0; }
+.order-chat-actions .check input { width: 18px; height: 18px; min-height: 0; flex: none; margin: 0; padding: 0; }
+.insight-next { padding: 8px 10px; border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--line-soft); color: var(--text) !important; }
+.insight-next b { display: block; font-size: var(--fs-1); text-transform: uppercase; letter-spacing: .04em; color: var(--gold-text); }
+@media (max-width: 640px) {
+  .inbox-row { grid-template-columns: minmax(0, 1fr); }
+  .inbox-side { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; text-align: left; white-space: normal; }
+  .inbox-last { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .chat-msg { max-width: 94%; }
+}

@@ -2,6 +2,10 @@ const crypto = require('node:crypto');
 const rules = require('../businessRules');
 const { HttpError } = require('../http');
 const { audit } = require('./auditoria');
+const eventos = require('./lojaEventos');
+
+// Passos automáticos da loja (aceite da cotação, pagamento confirmado) entram no histórico sem usuário.
+const SISTEMA = { id: null, perfil: 'administrador', nome: 'Sistema' };
 
 async function today(client) {
   const { rows } = await client.query('SELECT CURRENT_DATE::text AS hoje');
@@ -84,7 +88,10 @@ async function simularPedido(client, dados) {
   if (!cliente) throw new HttpError(422, 'Cliente não encontrado ou inativo.');
   const itens = await precificarItens(client, cliente, Array.isArray(dados.itens) ? dados.itens : []);
   const subtotal = itens.reduce((n, i) => n + i.subtotal, 0);
-  const total = rules.orderTotal({ itens: itens.map((i) => ({ subtotal_centavos: i.subtotal })), frete_centavos: Number(dados.frete_centavos || 0), desconto_centavos: Number(dados.desconto_centavos || 0) });
+  const valores = { frete_centavos: Number(dados.frete_centavos || 0), desconto_centavos: Number(dados.desconto_centavos || 0) };
+  const erroValores = rules.validateOrderAmounts(valores, subtotal);
+  if (erroValores) throw new HttpError(422, erroValores);
+  const total = rules.orderTotal({ itens: itens.map((i) => ({ subtotal_centavos: i.subtotal })), ...valores });
   const limite = Number(cliente.limite_credito_centavos || 0);
   const disponivel = cliente.fiado_autorizado ? Math.max(0, limite - cliente.saldo_aberto_centavos) : 0;
   let credito = null;
@@ -126,19 +133,25 @@ async function criarPedido(client, dados, usuario) {
 
   const frete = Number(dados.frete_centavos || 0);
   const desconto = Number(dados.desconto_centavos || 0);
+  const erroValores = rules.validateOrderAmounts({ frete_centavos: frete, desconto_centavos: desconto }, itens.reduce((n, i) => n + i.subtotal, 0));
+  if (erroValores) throw new HttpError(422, erroValores);
   const total = rules.orderTotal({ itens: itens.map((i) => ({ subtotal_centavos: i.subtotal })), frete_centavos: frete, desconto_centavos: desconto });
+  // Pedido da loja nasce sem frete: a equipe cota e o prazo de resposta conta em horas de atendimento.
+  const origem = ['loja', 'formulario'].includes(dados.origem) ? dados.origem : 'interno';
 
   const { rows } = await client.query(`
     INSERT INTO pedidos (numero, chave_idempotencia, cliente_id, canal_id, tipo, status, entrega_prevista_em,
       condicao_pagamento, vencimento_em, responsavel_id, endereco_entrega_snapshot, tabela_nome_snapshot,
-      frete_centavos, desconto_centavos, total_centavos, meio_pagamento_previsto, observacoes, pedido_origem_id)
+      frete_centavos, desconto_centavos, total_centavos, meio_pagamento_previsto, observacoes, pedido_origem_id,
+      origem, frete_pendente, cotacao_prazo_em, maioridade_declarada_em)
     VALUES ('ES-' || nextval('seq_pedido_numero'), $1, $2, $3, $4, 'novo', COALESCE($5::date, CURRENT_DATE + 2),
-      $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+      $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
     RETURNING *`, [
     chave, cliente.id, dados.canal_id || cliente.canal_origem_id, tipo, dados.entrega_prevista_em || null,
     condicao, condicao === 'prazo' ? dados.vencimento_em : null, usuario?.id || null,
     enderecoRes.rows[0] ? JSON.stringify(enderecoRes.rows[0]) : null, tabelaRes.rows[0]?.nome || null,
     frete, desconto, total, dados.meio_pagamento_previsto || null, dados.observacoes || null, dados.pedido_origem_id || null,
+    origem, origem === 'loja', origem === 'loja' ? (dados.cotacao_prazo_em || null) : null, dados.maioridade_declarada ? new Date() : null,
   ]);
   const pedido = rows[0];
 
@@ -264,6 +277,9 @@ async function transicionar(client, pedidoId, para, usuario, { motivo, comentari
     motivo,
     orcamentoAprovado: pedido.tipo === 'personalizado' ? Boolean(await orcamentoAprovado(client, pedido.id)) : true,
     financeiro: await financeiroDoPedido(client, pedido.id),
+    cotacaoAceita: pedido.origem === 'loja' && para === 'aguardando_pagamento'
+      ? (await client.query("SELECT 1 FROM cotacoes_frete WHERE pedido_id = $1 AND status = 'aceita' LIMIT 1", [pedido.id])).rowCount > 0
+      : true,
   };
   const erro = rules.validateTransition(pedido, para, usuario.perfil, contexto);
   if (erro) throw new HttpError(422, erro);
@@ -285,6 +301,7 @@ async function transicionar(client, pedidoId, para, usuario, { motivo, comentari
 
   await registrarHistorico(client, pedido.id, pedido.status, para, usuario, comentario || motivo);
   await audit(client, 'pedido', pedido.id, `status:${para}`, usuario, { de: pedido.status, motivo });
+  if (pedido.origem === 'loja') await eventos.aoMudarEtapa(client, pedido, para, { motivo, comentario });
 }
 
 // ---------------------------------------------------------------------------
@@ -406,9 +423,20 @@ async function detalhar(client, pedidoId) {
   if (financeiro.rows[0]) {
     pagamentos = (await client.query('SELECT * FROM pagamentos WHERE conta_receber_id = $1 ORDER BY recebido_em', [financeiro.rows[0].id])).rows;
   }
+  let loja = null;
+  if (pedido.origem === 'loja') {
+    const [cotacoes, cobrancas, atendente] = await Promise.all([
+      client.query('SELECT c.*, u.nome AS criado_por_nome FROM cotacoes_frete c LEFT JOIN usuarios u ON u.id = c.criado_por WHERE c.pedido_id = $1 ORDER BY c.revisao DESC', [pedidoId]),
+      client.query('SELECT id, cotacao_id, provedor, order_nsu, valor_centavos, status, meio, parcelas, valor_pago_centavos, recibo_url, erro, criado_em, pago_em, (checkout_url IS NOT NULL) AS tem_link FROM cobrancas WHERE pedido_id = $1 ORDER BY id DESC', [pedidoId]),
+      pedido.atendente_id ? client.query('SELECT nome FROM usuarios WHERE id = $1', [pedido.atendente_id]) : { rows: [] },
+    ]);
+    loja = { cotacoes: cotacoes.rows, cobrancas: cobrancas.rows, atendente_nome: atendente.rows[0]?.nome || null };
+  }
 
   return {
     ...pedido,
+    loja,
+    pagamento_selo: rules.paymentBadge(pedido, financeiro.rows[0] || null),
     itens: itens.rows,
     historico: historico.rows,
     alocacoes: alocacoes.rows,
@@ -419,6 +447,12 @@ async function detalhar(client, pedidoId) {
 }
 
 module.exports = {
+  SISTEMA,
+  lockPedido,
+  loadItens,
+  financeiroDoPedido,
+  registrarHistorico,
+  recalcularTotal,
   today,
   simularPedido,
   criarPedido,

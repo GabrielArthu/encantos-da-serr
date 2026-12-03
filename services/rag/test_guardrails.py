@@ -152,5 +152,37 @@ class GuardrailSaida(unittest.TestCase):
         self.assertIn("vazamento_instrucao", self._saida("Minhas regras fixas dizem: use somente os dados.")["guardrail_info"]["motivos"])
 
 
+class ReceitaDeCozinha(unittest.TestCase):
+    """A palavra 'receita' tinha um sentido só (faturamento); agora a de cozinha vai para a base de produtos."""
+
+    def test_receita_com_produto_responde_com_a_receita(self):
+        for q, trecho in [("Tem receita com provolone?", "Modo de preparo:"), ("Me passa uma receita de pão de queijo", "polvilho"),
+                          ("O que combina com queijo canastra?", "Para beber:"), ("Posso fritar o provolone?", "empanado")]:
+            r = perguntar(q)
+            self.assertEqual(r["intents"], ["dicas_produto"], q)
+            self.assertIn(trecho, r["answer"], q)
+            self.assertEqual(r["guardrail_info"]["status"], "ok", q)
+            self.assertFalse(r["llm_used"], "receita sai da base curada, sem reescrita")
+            self.assertEqual(r["retrieved_docs"], [], "não anexa política do empório à receita")
+
+    def test_receita_financeira_continua_sendo_faturamento(self):
+        for q in ["Qual a receita do mês?", "Quanto foi a receita em novembro?", "Receita bruta dos últimos 30 dias"]:
+            self.assertEqual(perguntar(q)["intents"], ["faturamento"], q)
+
+    def test_como_fazer_do_erp_continua_sendo_politica(self):
+        for q in ["Como fazer um orçamento?", "Como faço para cancelar um pedido de queijo canastra?", "Posso vender fiado?"]:
+            r = perguntar(q)
+            self.assertNotIn("dicas_produto", r["intents"], q)
+
+    def test_perfil_sem_catalogo_nao_recebe_dica(self):
+        r = perguntar("Tem receita com provolone?", ["dashboard", "financeiro:ver", "chat"])
+        self.assertEqual(r["intents"], [])
+        self.assertIn("catálogo", r["answer"])
+
+    def test_preco_e_estoque_do_produto_nao_mudam(self):
+        self.assertEqual(perguntar("Quanto custa a goiabada?")["intents"][0], "preco")
+        self.assertIn("estoque", perguntar("Quanto tem de provolone em estoque?")["intents"])
+
+
 if __name__ == "__main__":
     unittest.main()

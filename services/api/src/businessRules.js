@@ -145,6 +145,10 @@ function validateTransition(pedido, para, perfil, contexto = {}) {
   if (para === 'aguardando_pagamento' && pedido.tipo === 'personalizado' && !contexto.orcamentoAprovado) {
     return 'Aprove o orçamento do pedido personalizado primeiro.';
   }
+  // Na loja, quem leva o pedido ao pagamento é o aceite do cliente: sem ele a conta nasceria sem o frete.
+  if (para === 'aguardando_pagamento' && pedido.origem === 'loja' && !contexto.cotacaoAceita) {
+    return 'Pedido da loja: o cliente precisa aceitar a cotação do frete antes do pagamento. Envie a cotação e aguarde o aceite em Meus pedidos.';
+  }
   if (para === 'separacao' && pedido.condicao_pagamento === 'avista') {
     const saldo = contexto.financeiro ? Number(contexto.financeiro.saldo_centavos) : null;
     if (saldo === null || saldo > 0) return 'Pedido à vista só vai para separação após o pagamento integral.';
@@ -213,7 +217,83 @@ function simulateInstallments(precoCentavos) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Valores informados pela equipe (frete, adicional e desconto)
+// ---------------------------------------------------------------------------
+/** Frete, adicional e desconto são inteiros em centavos, nunca negativos; o desconto não passa do valor do pedido. */
+function validateOrderAmounts({ frete_centavos = 0, desconto_centavos = 0, adicional_centavos = 0 }, subtotalCentavos = null) {
+  const campos = [['Frete', frete_centavos], ['Desconto', desconto_centavos], ['Adicional', adicional_centavos]];
+  for (const [rotulo, valor] of campos) {
+    const v = Number(valor);
+    if (!Number.isFinite(v) || !Number.isInteger(v)) return `${rotulo} inválido: informe um valor em reais com até dois decimais.`;
+    if (v < 0) return `${rotulo} não pode ser negativo. Para abater do pedido, use o campo de desconto.`;
+  }
+  if (subtotalCentavos !== null) {
+    const bruto = Number(subtotalCentavos) + Number(frete_centavos) + Number(adicional_centavos);
+    if (Number(desconto_centavos) > bruto) return `Desconto (${formatBRL(desconto_centavos)}) maior que o valor do pedido (${formatBRL(bruto)}).`;
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Prazo de resposta em horas de atendimento (cotação de frete da loja)
+// ---------------------------------------------------------------------------
+const ATENDIMENTO_PADRAO = { inicio: 9 * 60, fim: 18 * 60, dias: [1, 2, 3, 4, 5], offsetMin: -180 };
+
+/** Lê ATENDIMENTO_HORARIO ("09:00-18:00") e ATENDIMENTO_DIAS ("1,2,3,4,5"; 0 = domingo). Valores inválidos caem no padrão. */
+function businessHoursFromEnv(env = process.env) {
+  const h = { ...ATENDIMENTO_PADRAO };
+  const m = /^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$/.exec(String(env.ATENDIMENTO_HORARIO || '').trim());
+  if (m) {
+    const inicio = Number(m[1]) * 60 + Number(m[2]);
+    const fim = Number(m[3]) * 60 + Number(m[4]);
+    if (inicio < fim && fim <= 24 * 60) Object.assign(h, { inicio, fim });
+  }
+  const dias = String(env.ATENDIMENTO_DIAS || '').split(',').map((d) => d.trim()).filter(Boolean).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+  if (dias.length) h.dias = [...new Set(dias)];
+  return h;
+}
+
+/**
+ * Soma `horas` de atendimento a partir de `inicio`, pulando noites e dias sem expediente.
+ * O horário comercial é o de Brasília (UTC-3, sem horário de verão desde 2019).
+ */
+function businessDeadline(inicio, horas, horario = ATENDIMENTO_PADRAO) {
+  let restante = Math.max(0, Math.round(Number(horas) * 60));
+  // "local" guarda o relógio de Brasília nos campos UTC do Date.
+  let local = new Date(new Date(inicio).getTime() + horario.offsetMin * 60000);
+  const abertura = (d, somaDias) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + somaDias, 0, horario.inicio));
+  for (let i = 0; i < 800; i++) {
+    const minuto = local.getUTCHours() * 60 + local.getUTCMinutes();
+    if (!horario.dias.includes(local.getUTCDay()) || minuto >= horario.fim) { local = abertura(local, 1); continue; }
+    if (minuto < horario.inicio) { local = abertura(local, 0); continue; }
+    const disponivel = horario.fim - minuto;
+    if (restante <= disponivel) { local = new Date(local.getTime() + restante * 60000); break; }
+    restante -= disponivel;
+    local = abertura(local, 1);
+  }
+  return new Date(local.getTime() - horario.offsetMin * 60000);
+}
+
+// ---------------------------------------------------------------------------
+// Selo de pagamento: separado da coluna do Kanban e sem valores
+// ---------------------------------------------------------------------------
+/** `financeiro` = { saldo_centavos, recebido_centavos, status_financeiro } da conta a receber, ou null se ainda não há cobrança. */
+function paymentBadge(pedido, financeiro) {
+  if (pedido.status === 'cancelado') return null;
+  if (!financeiro) return null;
+  if (Number(financeiro.saldo_centavos) === 0) return 'pago';
+  if (Number(financeiro.recebido_centavos) > 0) return 'parcial';
+  if (financeiro.status_financeiro === 'vencida') return 'vencido';
+  return pedido.condicao_pagamento === 'prazo' ? 'a_prazo' : 'aguardando';
+}
+
 module.exports = {
+  ATENDIMENTO_PADRAO,
+  validateOrderAmounts,
+  businessHoursFromEnv,
+  businessDeadline,
+  paymentBadge,
   WEIGHT_TOLERANCE_PERCENT,
   EXPIRY_BLOCK_DAYS,
   EXPIRY_ALERT_DAYS,

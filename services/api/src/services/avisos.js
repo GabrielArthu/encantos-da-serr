@@ -96,11 +96,13 @@ const REGRAS = {
 
 /** Avisos com texto externo também vão para o contato do cliente (e-mail e WhatsApp) pela fila de envios. */
 async function enfileirar(c, avisoId, clienteId) {
-  const cl = (await c.query('SELECT email, telefone FROM clientes WHERE id = $1', [clienteId])).rows[0];
+  const cl = (await c.query('SELECT email, telefone, aceita_whatsapp FROM clientes WHERE id = $1', [clienteId])).rows[0];
   if (!cl) return 0;
   let n = 0;
   for (const [canal, destino] of [['email', cl.email], ['whatsapp', cl.telefone]]) {
     if (!destino) continue;
+    // Quem recusou o WhatsApp no cadastro da loja não recebe por esse canal.
+    if (canal === 'whatsapp' && cl.aceita_whatsapp === false) continue;
     const r = await c.query('INSERT INTO avisos_envios (aviso_id, canal, destino) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [avisoId, canal, destino]);
     n += r.rowCount;
   }
@@ -137,6 +139,9 @@ async function gerarAvisos() {
         resumo.por_tipo[tipo] = { ativos: ativos.length, novos, resolvidos: res.rowCount };
       });
     }
+    // Avisos da loja nascem de eventos; os que ficaram abertos por mais de uma semana são encerrados aqui.
+    await db.query(`UPDATE avisos SET resolvido_em = CURRENT_TIMESTAMP WHERE resolvido_em IS NULL AND criado_em < CURRENT_TIMESTAMP - interval '7 days'
+      AND tipo IN ('cotacao_pronta','pagamento_confirmado','pedido_enviado')`);
     resumo.despacho = await despacharEnvios();
     return resumo;
   } finally {
